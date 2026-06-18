@@ -1,0 +1,77 @@
+======================================================================
+🔍 AUDITORÍA DETALLADA DEL SORTEO 2026-01-28
+======================================================================
+
+📊 RESULTADOS REALES DEL SORTEO:
+🔹 Tradicional: [6, 7, 8, 20, 25, 33]
+🔹 La Segunda: [0, 1, 9, 12, 14, 27]
+🔹 Revancha: [6, 17, 26, 32, 34, 41]
+🔹 Siempre Sale: [21, 28, 40, 41, 44, 45]
+
+🎯 COMPARACIÓN DE CONJUNTOS GENERADOS POR EL SISTEMA:
+
+📌 RESULTADO DEL ENSAMBLE:
+  ✅ Tradicional: 2 acierto(s)
+     🎯 Números acertados: [6, 25]
+  ✅ La Segunda: 2 acierto(s)
+     🎯 Números acertados: [14, 27]
+  ✅ Revancha: 2 acierto(s)
+     🎯 Números acertados: [6, 34]
+  ❌ Siempre Sale: 0 acierto(s)
+  📊 TOTAL ACIERTOS: 6
+
+📌 SELECCIÓN FINAL APLICADA:
+  ✅ Tradicional: 2 acierto(s)
+     🎯 Números acertados: [6, 25]
+  ✅ La Segunda: 2 acierto(s)
+     🎯 Números acertados: [14, 27]
+  ✅ Revancha: 2 acierto(s)
+     🎯 Números acertados: [6, 34]
+  ❌ Siempre Sale: 0 acierto(s)
+  📊 TOTAL ACIERTOS: 6
+
+📌 TOP 6 TRADICIONAL:
+  ✅ Tradicional: 1 acierto(s)
+     🎯 Números acertados: [25]
+  ✅ La Segunda: 2 acierto(s)
+     🎯 Números acertados: [14, 27]
+  ✅ Revancha: 1 acierto(s)
+     🎯 Números acertados: [34]
+  ❌ Siempre Sale: 0 acierto(s)
+  📊 TOTAL ACIERTOS: 4
+
+📌 TOP 6 LA SEGUNDA:
+  ✅ Tradicional: 1 acierto(s)
+     🎯 Números acertados: [8]
+  ❌ La Segunda: 0 acierto(s)
+  ✅ Revancha: 2 acierto(s)
+     🎯 Números acertados: [26, 32]
+  ✅ Siempre Sale: 1 acierto(s)
+     🎯 Números acertados: [44]
+  📊 TOTAL ACIERTOS: 4
+
+📌 TOP 6 REVANCHA:
+  ✅ Tradicional: 1 acierto(s)
+     🎯 Números acertados: [33]
+  ❌ La Segunda: 0 acierto(s)
+  ✅ Revancha: 1 acierto(s)
+     🎯 Números acertados: [34]
+  ❌ Siempre Sale: 0 acierto(s)
+  📊 TOTAL ACIERTOS: 2
+
+📌 TOP 6 SIEMPRE SALE:
+  ❌ Tradicional: 0 acierto(s)
+  ✅ La Segunda: 1 acierto(s)
+     🎯 Números acertados: [1]
+  ✅ Revancha: 1 acierto(s)
+     🎯 Números acertados: [34]
+  ✅ Siempre Sale: 1 acierto(s)
+     🎯 Números acertados: [40]
+  📊 TOTAL ACIERTOS: 3
+
+======================================================================
+📌 Nota: Este informe es puramente retrospectivo.
+🚫 No implica capacidad predictiva del sistema.
+🎲 El azar sigue siendo el componente dominante del proceso.
+======================================================================
+

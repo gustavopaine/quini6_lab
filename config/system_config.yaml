@@ -1,0 +1,33 @@
+system:
+  mode: "tradicional_aggressive"
+  target_modalidad: "tradicional"
+  min_aciertos_objetivo: 5
+
+models:
+  enabled:
+    - frequency
+    - recency
+    - cooccurrence
+  weights:
+    # Mayor peso a recencia para capturar fríos emergentes
+    frequency: 0.4
+    recency: 0.4
+    cooccurrence: 0.2
+
+decision:
+  policies:
+    high_confidence: "EXPLOIT_AGGRESSIVE"
+    medium_confidence: "EXPLORE_AGGRESSIVE"
+    low_confidence: "ABSTAIN"
+  thresholds:
+    # Umbrales mucho más flexibles
+    high: 0.5
+    medium: 0.3
+    low: 0.1
+
+analysis:
+  stability_monitor:
+    # Tolerancia máxima a la inestabilidad
+    min_persistence: 0.5
+    min_robustness: 0.3
+    min_entropy: 1.5

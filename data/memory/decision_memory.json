@@ -1,0 +1,56 @@
+[
+    {
+        "timestamp": "2026-01-29T11:17:20",
+        "criterion_state": "INVALID",
+        "policy": "EXPLOIT",
+        "ensemble_numbers": [
+            34,
+            6,
+            14,
+            23,
+            25,
+            27
+        ],
+        "exploration_numbers": [
+            34,
+            6,
+            14,
+            23,
+            25,
+            27
+        ],
+        "stability_metrics": {
+            "persistence_mean": 0.7333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
+    },
+    {
+        "timestamp": "2026-01-29T11:41:26",
+        "criterion_state": "INVALID",
+        "policy": "EXPLOIT_AGGRESSIVE",
+        "ensemble_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "stability_metrics": {
+            "persistence_mean": 0.7333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
+    }
+]

@@ -1,0 +1,119 @@
+"""
+aggressive_tradicional_optimizer.py
+
+Optimizador agresivo para maximizar aciertos en Tradicional (5-6 números).
+Estrategia: 2 caliente + 3 frío emergente + 1 wildcard
+"""
+
+import numpy as np
+from collections import Counter
+from itertools import combinations
+
+
+def optimize_tradicional_aggressive(df_tradicional, n=6):
+    """
+    Optimización agresiva para Tradicional.
+    Estrategia: 2 caliente + 3 frío emergente + 1 wildcard
+    """
+    # 1. Extraer todos los números históricos
+    all_numbers = []
+    for _, row in df_tradicional.iterrows():
+        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
+            all_numbers.append(int(row[col]))
+
+    counter = Counter(all_numbers)
+    total_draws = len(df_tradicional)
+
+    # 2. Identificar TOP 10 calientes
+    hot_numbers = [num for num, _ in counter.most_common(10)]
+
+    # 3. Identificar FRÍOS EMERGENTES (números que llevan mucho tiempo sin salir)
+    last_appearance = {}
+    for idx, row in df_tradicional.iterrows():
+        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
+            num = int(row[col])
+            last_appearance[num] = idx
+
+    max_idx = len(df_tradicional) - 1
+    cold_candidates = []
+    for num in range(46):
+        if num not in hot_numbers[:5]:  # Excluir los más calientes
+            days_since_last = max_idx - last_appearance.get(num, -100)
+            if days_since_last > total_draws * 0.3:  # Más del 30% de sorteos sin salir
+                cold_candidates.append((num, days_since_last))
+
+    cold_candidates.sort(key=lambda x: x[1], reverse=True)
+    cold_numbers = [num for num, _ in cold_candidates[:8]]
+
+    # 4. Análisis de CO-OCURRENCIA AGRESIVO
+    cooccur_matrix = np.zeros((46, 46))
+    for _, row in df_tradicional.iterrows():
+        numbers = [int(row[f"n{i+1}"]) for i in range(6)]
+        for i, j in combinations(numbers, 2):
+            cooccur_matrix[i][j] += 1
+            cooccur_matrix[j][i] += 1
+
+    # 5. Construir combinación AGRESIVA
+    combination = []
+
+    # 5a. 2 NÚMEROS CALIENTES (Top 5)
+    combination.extend(hot_numbers[:2])
+
+    # 5b. 3 NÚMEROS FRÍOS EMERGENTES
+    combination.extend(cold_numbers[:3])
+
+    # 5c. 1 WILDCARD (número con alta co-ocurrencia con los seleccionados)
+    if len(combination) >= 2:
+        wildcard_scores = Counter()
+        for num in range(46):
+            if num not in combination:
+                score = 0
+                for selected in combination:
+                    score += cooccur_matrix[selected][num]
+                wildcard_scores[num] = score
+
+        if wildcard_scores:
+            best_wildcard = wildcard_scores.most_common(1)[0][0]
+            combination.append(best_wildcard)
+        else:
+            # Si no hay co-ocurrencia, tomar siguiente caliente
+            for num in hot_numbers[2:]:
+                if num not in combination:
+                    combination.append(num)
+                    break
+    else:
+        # Completar con calientes si no hay suficientes
+        for num in hot_numbers[2:]:
+            if len(combination) < 6 and num not in combination:
+                combination.append(num)
+
+    # 6. Asegurar longitud exacta y convertir a int
+    final_combination = list(set(combination))[:6]
+    while len(final_combination) < 6:
+        for num in range(46):
+            if num not in final_combination:
+                final_combination.append(num)
+                break
+
+    return [int(num) for num in final_combination[:6]]
+
+
+def calculate_aggressive_confidence(df_tradicional, ensemble):
+    """
+    Calcula confianza agresiva (más optimista).
+    """
+    all_numbers = []
+    for _, row in df_tradicional.iterrows():
+        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
+            all_numbers.append(int(row[col]))
+
+    counter = Counter(all_numbers)
+    total_draws = len(df_tradicional)
+
+    # Confianza basada en diversidad y cobertura
+    hot_count = sum(1 for num in ensemble if counter.get(num, 0) > total_draws * 0.1)
+    cold_count = sum(1 for num in ensemble if counter.get(num, 0) == 0)
+
+    # Fórmula agresiva: recompensa la mezcla caliente/frío
+    confidence = min((hot_count * 0.3 + cold_count * 0.2 + 0.5), 1.0)
+    return confidence

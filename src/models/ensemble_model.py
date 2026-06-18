@@ -1,0 +1,192 @@
+"""
+ensemble_model.py
+
+Ensamble dinámico que combina múltiples modelos predictivos:
+- Frecuencia
+- Recencia  
+- Co-ocurrencia
+
+NO predice el futuro.
+Combina señales de múltiples fuentes para generar una recomendación integrada.
+
+Función doctrinaria:
+- Integrar múltiples perspectivas analíticas
+- Reducir sesgos de modelos individuales
+- Generar recomendaciones más robustas
+"""
+
+import pandas as pd
+from collections import defaultdict
+from src.models.frequency_model import get_top_frequency_numbers
+from src.models.recency_model import get_top_recency_numbers
+from src.models.cooccurrence_model import generate_cooccurrence_recommendation
+
+
+def calculate_ensemble_scores(df: pd.DataFrame, config: dict = None) -> pd.DataFrame:
+    """
+    Calcula puntuaciones combinadas usando un ensamble de modelos.
+    
+    Args:
+        df (pd.DataFrame): DataFrame con datos históricos
+        config (dict): Configuración del sistema (opcional)
+        
+    Returns:
+        pd.DataFrame: DataFrame con columnas ['numero', 'ensemble_score']
+    """
+    if config is None:
+        # Configuración por defecto
+        weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
+        model_params = {
+            'frequency': {'n': 20},
+            'recency': {'n': 20, 'decay_factor': 0.95},
+            'cooccurrence': {'n': 20, 'min_support': 0.05}
+        }
+    else:
+        weights = config.get('models', {}).get('weights', 
+                                             {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3})
+        model_params = config.get('models', {}).get('parameters', {})
+    
+    # Obtener top números de cada modelo
+    freq_top = get_top_frequency_numbers(
+        df, 
+        n=model_params.get('frequency', {}).get('n', 20)
+    )
+    
+    recency_top = get_top_recency_numbers(
+        df,
+        n=model_params.get('recency', {}).get('n', 20),
+        decay_factor=model_params.get('recency', {}).get('decay_factor', 0.95)
+    )
+    
+    cooccur_top = generate_cooccurrence_recommendation(
+        df,
+        n=model_params.get('cooccurrence', {}).get('n', 20),
+        min_support=model_params.get('cooccurrence', {}).get('min_support', 0.05)
+    )
+    
+    # Calcular puntuaciones basadas en posición
+    scores = defaultdict(float)
+    max_position = 20
+    
+    # Puntuación por frecuencia (posición 1 = 20 puntos, posición 20 = 1 punto)
+    for i, num in enumerate(freq_top):
+        position_score = max_position - i
+        scores[num] += weights['frequency'] * position_score
+    
+    # Puntuación por recencia
+    for i, num in enumerate(recency_top):
+        position_score = max_position - i
+        scores[num] += weights['recency'] * position_score
+    
+    # Puntuación por co-ocurrencia
+    for i, num in enumerate(cooccur_top):
+        position_score = max_position - i
+        scores[num] += weights['cooccurrence'] * position_score
+    
+    # Convertir a DataFrame
+    ensemble_df = pd.DataFrame(list(scores.items()), columns=['numero', 'ensemble_score'])
+    ensemble_df = ensemble_df.sort_values('ensemble_score', ascending=False).reset_index(drop=True)
+    
+    return ensemble_df
+
+
+def get_ensemble_recommendation(df: pd.DataFrame, n: int = 6, config: dict = None) -> list:
+    """
+    Obtiene la recomendación final del ensamble.
+    
+    Args:
+        df (pd.DataFrame): DataFrame con datos históricos
+        n (int): Número de resultados a devolver
+        config (dict): Configuración del sistema (opcional)
+        
+    Returns:
+        list: Lista de números recomendados
+    """
+    ensemble_df = calculate_ensemble_scores(df, config)
+    top_numbers = ensemble_df.head(n)['numero'].tolist()
+    return top_numbers
+
+
+def analyze_ensemble_composition(df: pd.DataFrame, config: dict = None) -> dict:
+    """
+    Analiza la composición del ensamble para auditoría.
+    
+    Args:
+        df (pd.DataFrame): DataFrame con datos históricos
+        config (dict): Configuración del sistema (opcional)
+        
+    Returns:
+        dict: Análisis detallado de la composición del ensamble
+    """
+    if config is None:
+        weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
+    else:
+        weights = config.get('models', {}).get('weights', 
+                                             {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3})
+    
+    freq_top = get_top_frequency_numbers(df, n=10)
+    recency_top = get_top_recency_numbers(df, n=10)
+    cooccur_top = generate_cooccurrence_recommendation(df, n=10)
+    
+    ensemble_top = get_ensemble_recommendation(df, n=10, config=config)
+    
+    # Contar contribuciones
+    contributions = defaultdict(int)
+    for num in ensemble_top:
+        if num in freq_top:
+            contributions['frequency'] += 1
+        if num in recency_top:
+            contributions['recency'] += 1
+        if num in cooccur_top:
+            contributions['cooccurrence'] += 1
+    
+    return {
+        'ensemble_top': ensemble_top,
+        'model_contributions': dict(contributions),
+        'weights_used': weights,
+        'individual_models': {
+            'frequency': freq_top,
+            'recency': recency_top,
+            'cooccurrence': cooccur_top
+        }
+    }
+
+
+# --------------------------------------------------
+# EJECUCIÓN DE PRUEBA (opcional)
+# --------------------------------------------------
+
+if __name__ == "__main__":
+    from src.data_loader import load_raw_data
+    import yaml
+    
+    # Cargar datos
+    df = load_raw_data("data/raw/quini6_historico.csv", modalidad="tradicional")
+    
+    # Cargar configuración
+    try:
+        with open("config/system_config.yaml", "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+    except FileNotFoundError:
+        config = None
+        print("⚠️  Archivo de configuración no encontrado. Usando valores por defecto.")
+    
+    # Calcular ensamble
+    ensemble_df = calculate_ensemble_scores(df, config)
+    
+    print("\n📊 ENSAMBLE DINÁMICO")
+    print("=" * 50)
+    print("Top 10 números por puntuación combinada:")
+    for idx, row in ensemble_df.head(10).iterrows():
+        print(f"{idx+1:2d}. Número {int(row['numero']):2d} - Score: {row['ensemble_score']:.2f}")
+    
+    # Recomendación final
+    recommendation = get_ensemble_recommendation(df, n=6, config=config)
+    print(f"\n🎯 Recomendación final del ensamble: {recommendation}")
+    
+    # Análisis de composición
+    analysis = analyze_ensemble_composition(df, config)
+    print(f"\n🔍 Composición del ensamble:")
+    print(f"  - Contribución frecuencia: {analysis['model_contributions'].get('frequency', 0)}/6")
+    print(f"  - Contribución recencia: {analysis['model_contributions'].get('recency', 0)}/6")
+    print(f"  - Contribución co-ocurrencia: {analysis['model_contributions'].get('cooccurrence', 0)}/6")
