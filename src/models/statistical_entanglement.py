@@ -1,7 +1,12 @@
 """
 statistical_entanglement.py
 
-Análisis avanzado de correlaciones estadísticas inspirado en entrelazamiento cuántico.
+Análisis de correlaciones estadísticas (co-ocurrencia) entre números.
+El nombre "entrelazamiento" es una metáfora tomada de la física
+cuántica; el cálculo real es correlación clásica sobre pares de
+números que aparecieron juntos en sorteos pasados. No implica ningún
+mecanismo cuántico ni ventaja predictiva -- ver la advertencia en
+`src/models/quantum_inspired.py` y el backtest en `src/backtesting.py`.
 """
 
 import numpy as np

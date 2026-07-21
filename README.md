@@ -257,5 +257,181 @@ Tercer Comando de Ejército – Argentina
 
 📌 Nota final:
 Este sistema ya no es un experimento. Es un marco doctrinario de decisión racional bajo incertidumbre estructural.
-Su valor no está en “acertar”, sino en actuar con disciplina cuando no se puede saber.
+Su valor no está en "acertar", sino en actuar con disciplina cuando no se puede saber.
+
+---
+
+## 🆕 Refuerzo técnico (versión actual)
+
+Esta versión agrega infraestructura de verificación y robustez, manteniendo
+la doctrina original del proyecto (el sistema no predice, solo administra
+información bajo incertidumbre).
+
+### 📊 Backtesting walk-forward honesto
+
+`src/backtesting.py` y `run_backtest.py` evalúan **todas** las estrategias
+del proyecto (aleatoria, top-frecuencia, top-menos-frecuente, optimizador
+agresivo, optimizador cuántico-híbrido y ensemble completo) contra los
+sorteos históricos **reales**, con la misma vara y una regla estricta:
+para evaluar el sorteo *i*, la estrategia solo puede usar información de
+los sorteos *0..i-1* (nunca el sorteo que está tratando de "acertar", ni
+sorteos futuros). Esto evita el sesgo de look-ahead que haría parecer útil
+a cualquier estrategia sin serlo.
+
+El resultado se compara contra la distribución **hipergeométrica exacta**
+que tendría una selección de 6 números elegidos al azar (no una
+simulación aproximada), y se aplica **corrección de Bonferroni** al
+evaluar varias estrategias a la vez, para no confundir un falso positivo
+por comparaciones múltiples con una ventaja real.
+
+```powershell
+python run_backtest.py --min-history 40
+```
+
+El reporte se guarda en `output/backtest_report.txt`.
+
+#### 🔎 Hallazgo del backtest ampliado (dataset de ejemplo, 162 sorteos)
+
+| Estrategia | Aciertos promedio | vs. azar (0.783 esperado) | ¿Significativa tras Bonferroni? |
+|---|---|---|---|
+| Aleatoria (control) | 0.689 | −0.094 | No |
+| **Top-6 más frecuentes** | **1.090** | **+0.308** | **Sí (p=0.0018)** |
+| Top-6 menos frecuentes | 0.459 | −0.324 | No |
+| Optimizador agresivo | 0.697 | −0.086 | No |
+| Optimizador cuántico-híbrido | 0.877 | +0.094 | No (p=0.020, no sobrevive Bonferroni) |
+| Ensemble completo | 0.910 | +0.127 | No (p=0.516) |
+
+Dos conclusiones honestas de esta tabla:
+
+1. **Ni el optimizador "agresivo" ni el "cuántico-híbrido" ni el ensemble
+   completo superan al azar de forma robusta.** Toda esa maquinaria
+   adicional no rinde mejor -- y en el caso del optimizador agresivo,
+   rinde peor -- que contar frecuencias a mano. El nombre de un módulo no
+   es evidencia de que funcione: hay que medirlo, y ya está medido.
+2. La única estrategia con ventaja estadísticamente robusta es la más
+   simple de todas (top-6 frecuencia cruda), lo cual es sospechoso en sí
+   mismo: si un truco tan simple "funcionara" contra un sorteo mecánico
+   real, cualquiera podría explotarlo. Ver la nota sobre el dataset de
+   ejemplo más abajo -- la explicación más probable no es que existe un
+   patrón real, sino que el dataset de demostración no es
+   estadísticamente uniforme.
+
+> ⚠️ Nota sobre el dataset de ejemplo incluido: al correr el diagnóstico
+> estadístico (`src/statistical_diagnostics.py`) sobre
+> `data/raw/quini6_historico.csv`, el test de chi-cuadrado rechaza
+> fuertemente la hipótesis de sorteo uniforme (p ≈ 0), y la desviación
+> estándar observada de la frecuencia por número (7.54) es muy superior a
+> la esperada bajo un sorteo genuinamente aleatorio con este tamaño de
+> muestra (~4.55, según la varianza multinomial teórica). El número 14
+> aparece 37 veces y el 30 solo 5 veces en 162 sorteos -- un rango así es
+> estadísticamente improbable en un sorteo oficial auditado. Todo esto
+> sugiere que el CSV de ejemplo es sintético/de demostración con un sesgo
+> artificial incorporado, no un histórico real de la Lotería. **Antes de
+> sacar cualquier conclusión, corré `run_backtest.py` con tu propio
+> dataset de sorteos oficiales reales.**
+
+### 📐 Diagnóstico estadístico riguroso
+
+`src/statistical_diagnostics.py` reemplaza fórmulas de "confianza" ad-hoc
+por herramientas estadísticas estándar:
+- Test chi-cuadrado de bondad de ajuste (¿los datos son compatibles con
+  un sorteo uniforme?).
+- Intervalos de confianza de Wilson por número, para mostrar honestamente
+  cuándo la diferencia entre números "calientes" y "fríos" está dentro
+  del margen de error.
+
+### 🧪 Suite de tests (pytest)
+
+`tests/` cubre `data_loader`, `decision_validity`, `decision_doctrine`,
+`exploration_policy`, `draw_checker`, `backtesting` y
+`statistical_diagnostics`.
+
+```powershell
+pip install -r requirements.txt
+pytest tests/ -v
+```
+
+### 🛡️ Manejo de errores y logging
+
+- `src/logging_config.py` centraliza logging a archivo
+  (`output/quini6_lab.log`) y consola.
+- `final_runner.py` ahora envuelve el pipeline central en un
+  try/except que, ante cualquier error inesperado, aplica la política
+  **FAILSAFE = ABSTAIN** ya definida en `src/config.py`, en vez de
+  crashear con un traceback crudo.
+- Si falta `config/system_config.yaml` o está corrupto, el sistema usa
+  una configuración por defecto en vez de detenerse.
+- Si falta el CSV de datos o tiene un formato inválido, se informa el
+  problema de forma clara en vez de un stack trace.
+
+### ✅ Corrección de doctrina (bug real encontrado y corregido)
+
+Se detectó que `apply_exploration_policy()` podía devolver
+`EXPLOIT_AGGRESSIVE` (la jugada más agresiva) incluso cuando
+`decision_validity` marcaba el criterio como `INVALID`, porque la rama
+basada en `confidence` ignoraba por completo el estado doctrinario. Esto
+contradecía la doctrina explícita de `decision_doctrine.py`, que prohíbe
+cualquier acción que no sea `ABSTAIN` en estado `INVALID`. Se corrigió
+para que el estado `INVALID` fuerce `ABSTAIN` sin excepciones,
+independientemente del valor de `confidence`. Ver test de regresión en
+`tests/test_exploration_policy_and_draw_checker.py`.
+
+### 🔄 Actualización automática del dataset (nuevo)
+
+`update_data.py` busca sorteos publicados desde la última vez que se
+actualizó el CSV y los agrega automáticamente, sin intervención manual.
+
+```powershell
+python update_data.py
+```
+
+También podés elegir actualizar (o no) al arrancar `final_runner.py`,
+que ahora pregunta al inicio si querés buscar sorteos nuevos antes de
+analizar.
+
+**Cómo funciona y sus límites, explicados con honestidad:**
+
+- El sitio **oficial** (Lotería de Santa Fe, quien organiza el sorteo)
+  **bloquea el acceso automatizado** en su `robots.txt`. Por eso este
+  módulo no scrapea el sitio oficial -- hacerlo violaría esa
+  restricción explícita.
+- En cambio, usa `tujugada.com.ar`, un agregador de terceros cuyo
+  `robots.txt` sí permite acceso automatizado y publica los mismos
+  resultados. El propio sitio aclara: *"En caso de discrepancia entre
+  nuestros datos y el extracto oficial, tendrá validez este último"*.
+  Este proyecto hereda esa misma limitación: es una fuente de
+  conveniencia, no la fuente legal de verdad. **Ante cualquier duda
+  sobre un resultado, verificá contra el extracto oficial en
+  loteriasantafe.gov.ar.**
+- Antes de cada request se vuelve a chequear `robots.txt` en tiempo
+  real (no se asume permiso una vez y ya).
+- Se usa un User-Agent identificable y hay una espera (`rate limit`)
+  entre requests sucesivos, para no sobrecargar el sitio fuente.
+- **Ningún sorteo se agrega sin pasar la misma validación de
+  `src/data_loader.py`** (6 números únicos por modalidad, rango 0-45,
+  fecha válida). Si el parseo falla o el sitio cambió su estructura,
+  el sorteo se descarta y se informa el error -- nunca se escribe data
+  dudosa en el CSV en silencio.
+- Es **idempotente**: correrlo varias veces seguidas no duplica
+  sorteos ya presentes.
+- Si el sitio fuente no está disponible o cambió de diseño, el CSV
+  existente **no se modifica** -- el sistema sigue funcionando
+  normalmente con los datos que ya tenía.
+
+Para correrlo de forma desatendida (por ejemplo, todos los domingos y
+miércoles a la noche después del sorteo), se puede programar con el
+**Programador de Tareas de Windows** apuntando a:
+`...\venv\Scripts\python.exe update_data.py` con directorio de trabajo
+en la carpeta del proyecto.
+
+### 📝 Aclaración terminológica
+
+Los módulos `aggressive_tradicional_optimizer.py`, `quantum_inspired.py`
+y `statistical_entanglement.py` ahora incluyen advertencias explícitas en
+su docstring: el vocabulario "agresivo"/"cuántico"/"entrelazamiento" es
+metafórico. Todo el cálculo subyacente es estadística clásica
+(frecuencia, recencia, co-ocurrencia) sobre datos históricos. Ninguna
+técnica puede extraer ventaja predictiva de un sorteo mecánico
+independiente sorteo a sorteo — usar `run_backtest.py` para verificarlo
+con datos en vez de asumirlo por el nombre de la función.
 

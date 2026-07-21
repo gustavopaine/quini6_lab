@@ -52,5 +52,112 @@
             "robustness": 0.5,
             "window_overlap_min": 0.5
         }
+    },
+    {
+        "timestamp": "2026-07-21T18:49:48",
+        "criterion_state": "INVALID",
+        "policy": "EXPLOIT_AGGRESSIVE",
+        "ensemble_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "stability_metrics": {
+            "persistence_mean": 0.7000000000000001,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
+    },
+    {
+        "timestamp": "2026-07-21T18:51:20",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.7000000000000001,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
+    },
+    {
+        "timestamp": "2026-07-21T18:51:26",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.7000000000000001,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
+    },
+    {
+        "timestamp": "2026-07-21T19:34:56",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            14,
+            39,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.7000000000000001,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
+    },
+    {
+        "timestamp": "2026-07-21T17:38:48",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            25,
+            27,
+            7,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.7000000000000001,
+            "entropy": 2.302585092994046,
+            "robustness": 0.5,
+            "window_overlap_min": 0.5
+        }
     }
 ]

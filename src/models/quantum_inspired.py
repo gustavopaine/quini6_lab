@@ -1,8 +1,21 @@
 """
 quantum_inspired.py
 
-Implementación de algoritmos inspirados en principios cuánticos
-para optimización combinatoria en QUINI 6.
+⚠️  ACLARACIÓN TERMINOLÓGICA IMPORTANTE:
+
+Este módulo usa vocabulario de física cuántica ("amplitud",
+"entrelazamiento", "superposición") como METÁFORA para nombrar
+técnicas de estadística clásica: normalización de frecuencia/recencia
+en una "amplitud" (0 a 1), y una matriz de co-ocurrencia ponderada
+llamada "entrelazamiento". No hay ningún proceso ni ventaja cuántica
+real: todo el cálculo es álgebra lineal y estadística descriptiva
+estándar sobre datos históricos clásicos.
+
+Quini 6 es un sorteo mecánico e independiente sorteo a sorteo. Ninguna
+técnica -- cuántica, clásica o de cualquier otro nombre -- puede
+extraer información predictiva de datos pasados sobre un proceso sin
+memoria. Ver `src/backtesting.py` para una evaluación honesta del
+desempeño real de este módulo contra una selección aleatoria.
 """
 
 import numpy as np

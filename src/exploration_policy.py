@@ -1,7 +1,26 @@
 def apply_exploration_policy(ensemble_df, decision_validity, confidence=None):
     """
-    Política agresiva para Tradicional.
+    Aplica la política de decisión (agresiva o clásica según haya
+    'confidence' disponible).
+
+    IMPORTANTE (corrección de doctrina): sin importar qué tan alta sea
+    la 'confidence', si el estado del criterio es INVALID, la doctrina
+    (ver src/decision_doctrine.py) prohíbe explícitamente cualquier
+    acción que no sea ABSTAIN. Antes de esta corrección, la rama de
+    confianza agresiva podía devolver EXPLOIT_AGGRESSIVE incluso con
+    criterio INVALID, contradiciendo la doctrina declarada del sistema.
     """
+    if decision_validity.get("status") == "INVALID":
+        return {
+            "action": "ABSTAIN",
+            "explanation": (
+                "Criterio INVALID según decision_validity. La doctrina "
+                "prohíbe EXPLOIT/EXPLORE en este estado, sin importar el "
+                "valor de 'confidence'. Abstención racional aplicada."
+            ),
+            "selection": None,
+        }
+
     if confidence is not None:
         if confidence >= 0.5:
             return {

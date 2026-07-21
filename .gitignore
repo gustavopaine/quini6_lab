@@ -1,4 +1,14 @@
-__pycache__/
+﻿__pycache__/
 *.pyc
 venv/
 .env
+
+# Artefactos generados por el sistema (no deben versionarse)
+output/quini6_lab.log
+output/backtest_report.txt
+.pytest_cache/
+
+# Backups automaticos del CSV historico (creados por update_data.py
+# antes de cada escritura). Quedan localmente como red de seguridad,
+# no hace falta versionarlos.
+data/raw/*.bak-*

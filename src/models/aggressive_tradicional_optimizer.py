@@ -1,8 +1,29 @@
 """
 aggressive_tradicional_optimizer.py
 
-Optimizador agresivo para maximizar aciertos en Tradicional (5-6 números).
-Estrategia: 2 caliente + 3 frío emergente + 1 wildcard
+⚠️  ADVERTENCIA DOCTRINARIA (leer antes de usar este módulo):
+
+Este módulo combina números "calientes" (más frecuentes), "fríos
+emergentes" (con mayor tiempo sin salir) y co-ocurrencia histórica en
+una única combinación de 6 números. El nombre "agresivo" y el objetivo
+declarado de "5-6 aciertos" son heredados del diseño original del
+proyecto, pero es importante ser explícitos sobre lo que esta función
+puede y no puede hacer:
+
+- Quini 6 es un sorteo mecánico de bolillas: cada sorteo es un evento
+  estadísticamente independiente de los anteriores.
+- NINGUNA combinación de frecuencia, recencia o co-ocurrencia histórica
+  cambia la probabilidad de acertar en el próximo sorteo. La
+  probabilidad de que un número salga es la misma para todos los
+  números en cada sorteo, sin importar su historial.
+- El backtest walk-forward de `src/backtesting.py` es la forma correcta
+  de verificar si esta (o cualquier) estrategia realmente supera a una
+  selección aleatoria de forma estadísticamente significativa y
+  sostenida en el tiempo, en vez de asumirlo por el nombre del módulo.
+
+Esta función se mantiene como una forma más de generar una combinación
+a partir de estadística descriptiva, al mismo nivel que "top frecuencia"
+o "aleatoria" -- no como una técnica con ventaja demostrada.
 """
 
 import numpy as np
