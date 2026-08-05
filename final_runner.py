@@ -40,18 +40,15 @@ logger = setup_logging()
 # ============================
 
 
+# 'config/system_config.yaml' es la ÚNICA fuente de verdad para los
+# parámetros del sistema (pesos, umbrales, ventanas, etc.). Este dict NO
+# es una configuración paralela: es solo el mínimo indispensable para que
+# el sistema no crashee si ese archivo falta o está corrupto. Cada módulo
+# que lee 'config' ya hace config.get(clave, valor_por_defecto_propio),
+# así que ninguna clave de negocio necesita duplicarse acá -- si falta,
+# cada módulo cae en su propio default conservador definido en su código.
 DEFAULT_CONFIG = {
-    "system": {"mode": "default", "target_modalidad": "tradicional", "min_aciertos_objetivo": 3},
-    "models": {"enabled": ["frequency", "recency", "cooccurrence"],
-               "weights": {"frequency": 0.4, "recency": 0.3, "cooccurrence": 0.3}},
-    "decision": {
-        "policies": {"high_confidence": "EXPLOIT_AGGRESSIVE",
-                     "medium_confidence": "EXPLORE_AGGRESSIVE",
-                     "low_confidence": "ABSTAIN"},
-        "thresholds": {"high": 0.5, "medium": 0.3, "low": 0.1},
-    },
-    "analysis": {"stability_monitor": {"min_persistence": 0.5, "min_robustness": 0.3, "min_entropy": 1.5}},
-    "reporting": {"audit": {"save_to_file": True}},
+    "system": {"mode": "EMERGENCIA_SIN_CONFIG"},
 }
 
 
@@ -60,8 +57,11 @@ def load_system_config(config_path: str = "config/system_config.yaml") -> dict:
     Carga la configuración del sistema desde archivo YAML.
 
     Si el archivo no existe o está mal formado, el sistema NO se cae:
-    registra el problema y sigue con una configuración por defecto
-    conservadora (política FAILSAFE = ABSTAIN implícita en los umbrales).
+    registra el problema y sigue con DEFAULT_CONFIG, un mínimo de
+    emergencia que evita el único crash directo posible (config['system']
+    ['mode']). El resto de los módulos ya son resilientes a claves
+    ausentes por su cuenta, así que este fallback no necesita repetir
+    todo el esquema de system_config.yaml.
     """
     try:
         with open(config_path, "r", encoding="utf-8") as f:
