@@ -29,29 +29,98 @@ Las reglas de comportamiento están escritas, no implícitas.
 Exploración controlada
 Cuando el criterio es débil, se actúa con cautela, no con aleatoriedad.
 📁 Estructura del Proyecto
+
+Puntos de entrada (se corren directamente con `python`):
+
+```
 quini6_lab/
-│
+├── final_runner.py         ← Orquestador principal: corre el pipeline de
+│                              decisión completo (ver "Orquestador Central"
+│                              más abajo para el detalle paso a paso)
+├── run_backtest.py         ← Backtesting walk-forward + diagnóstico
+│                              estadístico riguroso de todas las estrategias
+├── run_check.py            ← Verificación rápida e independiente de
+│                              data_loader + predictive_analysis +
+│                              probabilistic_filter
+├── update_data.py          ← Actualiza data/raw/quini6_historico.csv con
+│                              sorteos nuevos (scraper que respeta robots.txt)
+└── requirements.txt
+```
+
+Datos y configuración:
+
+```
+├── config/
+│   └── system_config.yaml  ← Única fuente de verdad de los parámetros
+│                              del sistema (pesos, umbrales, ventanas)
 ├── data/
-│   └── raw/
-│       └── quini6_historico.csv     ← Archivo de entrada (datos históricos)
-│
+│   ├── raw/quini6_historico.csv   ← Datos históricos de entrada
+│   └── memory/
+│       ├── decision_memory.json   ← Memoria doctrinaria activa (la
+│       │                             escribe src/decision_memory.py)
+│       └── archive/               ← Registros de versiones anteriores,
+│                                     ya no activos (ver su propio README.md)
+└── output/                 ← Auditorías, dashboards PNG y logs generados
+                               (no se versionan salvo algunos ejemplos)
+```
+
+`src/` -- lo que usa el pipeline de `final_runner.py`:
+
+```
 ├── src/
-│   ├── data_loader.py               ← Carga y valida datos
-│   ├── predictive_analysis.py       ← Genera señal ML (no decisoria)
-│   ├── probabilistic_filter.py      ← Calcula pesos probabilísticos
-│   ├── models/ensemble_model.py     ← Combina señales (frecuencia+recencia+co-ocurrencia)
-│   ├── analysis/stability_monitor.py ← Mide persistencia y convergencia
-│   ├── decision_validity.py         ← Clasifica estado: VALID / WEAK_VALID / INVALID
-│   ├── exploration_policy.py        ← Aplica política según doctrina
-│   ├── decision_doctrine.py         ← Define reglas de comportamiento (¡nuevo!)
-│   ├── decision_report.py           ← Genera informe técnico
-│   └── decision_memory.py           ← Registra decisiones en JSON
-│
-│   (el diagnóstico por modalidad vive hoy en diagnosticar_por_modalidad(),
-│    dentro de final_runner.py -- ver sección "Refuerzo técnico" más abajo)
-│
-├── final_runner.py                  ← Ejecutable principal
-└── README.md                        ← Este documento
+│   ├── data_loader.py            ← Carga y valida el CSV (6 números
+│   │                                únicos, rango 0-45, fecha válida)
+│   ├── decision_doctrine.py      ← Reglas de comportamiento por estado
+│   │                                (VALID / WEAK_VALID / INVALID)
+│   ├── decision_validity.py      ← Clasifica el estado del criterio a
+│   │                                partir de las métricas de estabilidad
+│   ├── exploration_policy.py     ← Aplica la política (ACT / EXPLORE /
+│   │                                ABSTAIN) según la doctrina
+│   ├── decision_report.py        ← Genera el informe final legible
+│   ├── decision_memory.py        ← Registra cada decisión en
+│   │                                data/memory/decision_memory.json
+│   ├── draw_checker.py           ← Audita los conjuntos generados contra
+│   │                                un sorteo real (retrospectivo, no predice)
+│   ├── data_updater.py           ← Lógica de scraping que usa update_data.py
+│   ├── logging_config.py         ← Logging centralizado (output/quini6_lab.log)
+│   ├── backtesting.py            ← Motor de backtesting que usa run_backtest.py
+│   ├── statistical_diagnostics.py ← Chi-cuadrado + intervalos de Wilson
+│   │                                (usado por run_backtest.py)
+│   │
+│   ├── analysis/
+│   │   ├── stability_monitor.py  ← Persistencia, robustez, entropía y
+│   │   │                            sensibilidad a la ventana temporal
+│   │   └── drift_detector.py     ← Detecta cambios de distribución entre periodos
+│   │
+│   ├── models/
+│   │   ├── aggressive_tradicional_optimizer.py ← Combinación real que usa
+│   │   │     final_runner.py (2 calientes + 3 fríos + 1 wildcard)
+│   │   ├── tradicional_optimizer.py    ← Fallback si el anterior no está
+│   │   │     disponible ("cuántico-híbrido"; ver aclaración terminológica)
+│   │   ├── ensemble_model.py           ← Combina frecuencia+recencia+
+│   │   │     co-ocurrencia (lo usa stability_monitor.py para medir estabilidad)
+│   │   ├── frequency_model.py          ← Señal de números "calientes"
+│   │   ├── recency_model.py            ← Señal de números "fríos"
+│   │   ├── cooccurrence_model.py       ← Señal de asociaciones entre números
+│   │   ├── quantum_inspired.py         ← Estadística clásica con vocabulario
+│   │   │     metafórico de física cuántica (ver aclaración terminológica)
+│   │   └── statistical_entanglement.py ← Correlación clásica entre pares de
+│   │         números (mismo aviso que el archivo anterior)
+│   │
+│   └── reporting/
+│       └── dashboard.py          ← Genera los PNG de output/dashboards/
+```
+
+`src/` -- herramientas independientes, **no** forman parte del pipeline de
+`final_runner.py` (ver la nota en "Orquestador Central" más abajo sobre
+por qué se sacaron del pipeline):
+
+```
+│   ├── predictive_analysis.py    ← Señal ML (RandomForest por posición) -- ver run_check.py
+│   └── probabilistic_filter.py   ← Score bayesiano freq+recencia+co-ocurrencia -- ver run_check.py
+```
+
+Y `tests/` -- suite pytest (53 tests a la fecha de este documento).
 
 🔧 Requisitos
 Windows 10/11
