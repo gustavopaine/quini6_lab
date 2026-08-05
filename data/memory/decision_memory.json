@@ -159,5 +159,125 @@
             "robustness": 0.5,
             "window_overlap_min": 0.5
         }
+    },
+    {
+        "timestamp": "2026-07-30T18:48:08",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            28,
+            5,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
+    },
+    {
+        "timestamp": "2026-08-05T11:42:14",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            28,
+            5,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
+    },
+    {
+        "timestamp": "2026-08-05T11:51:52",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            28,
+            5,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
+    },
+    {
+        "timestamp": "2026-08-05T12:19:46",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            5,
+            28,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
+    },
+    {
+        "timestamp": "2026-08-05T12:26:42",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            5,
+            28,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
+    },
+    {
+        "timestamp": "2026-08-05T12:31:06",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            5,
+            28,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
     }
 ]
