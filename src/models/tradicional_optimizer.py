@@ -4,7 +4,6 @@ tradicional_optimizer.py
 Optimizador cuántico-híbrido para maximizar aciertos en Tradicional.
 """
 
-import numpy as np
 from collections import Counter
 from src.models.quantum_inspired import optimize_tradicional_quantum
 from src.models.statistical_entanglement import (
@@ -48,7 +47,14 @@ def optimize_tradicional_hybrid(df_tradicional, n=6):
         )
         refined_combination.extend(correlated[:2])
 
-    final_combination = list(set(refined_combination))[:n]
+    # dict.fromkeys() en vez de set(): deduplica preservando el orden de
+    # inserción (strong_numbers primero, correlated después). refined_
+    # combination ya se arma sin duplicados, así que esto no cambia qué
+    # números quedan -- pero un set() no garantiza orden, y revolvía la
+    # prioridad real (fuertes primero, correlacionados después) que
+    # decision_report.py presenta como "números priorizados" (mismo bug
+    # que en aggressive_tradicional_optimizer.py).
+    final_combination = list(dict.fromkeys(refined_combination))[:n]
 
     while len(final_combination) < n:
         for num, _ in counter.most_common():
