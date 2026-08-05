@@ -39,14 +39,16 @@ quini6_lab/
 │   ├── data_loader.py               ← Carga y valida datos
 │   ├── predictive_analysis.py       ← Genera señal ML (no decisoria)
 │   ├── probabilistic_filter.py      ← Calcula pesos probabilísticos
-│   ├── ensemble_decision.py         ← Combina señales
-│   ├── stability_analysis.py        ← Mide persistencia y convergencia
+│   ├── models/ensemble_model.py     ← Combina señales (frecuencia+recencia+co-ocurrencia)
+│   ├── analysis/stability_monitor.py ← Mide persistencia y convergencia
 │   ├── decision_validity.py         ← Clasifica estado: VALID / WEAK_VALID / INVALID
 │   ├── exploration_policy.py        ← Aplica política según doctrina
 │   ├── decision_doctrine.py         ← Define reglas de comportamiento (¡nuevo!)
 │   ├── decision_report.py           ← Genera informe técnico
-│   ├── decision_memory.py           ← Registra decisiones en JSON
-│   └── dataset_diagnostics.py       ← Diagnóstico estadístico del dataset
+│   └── decision_memory.py           ← Registra decisiones en JSON
+│
+│   (el diagnóstico por modalidad vive hoy en diagnosticar_por_modalidad(),
+│    dentro de final_runner.py -- ver sección "Refuerzo técnico" más abajo)
 │
 ├── final_runner.py                  ← Ejecutable principal
 └── README.md                        ← Este documento
@@ -95,20 +97,18 @@ Imprime informe
 Lee quini6_historico.csv
 Valida formato
 Devuelve DataFrame limpio
-📄 src/dataset_diagnostics.py – Diagnóstico Estadístico
-Función clave: run_dataset_diagnostics(df)
+📄 Diagnóstico estadístico por modalidad
+Función clave: diagnosticar_por_modalidad(df), dentro de final_runner.py.
 
-Devuelve:
+Devuelve, por cada modalidad (Tradicional, La Segunda, Revancha, Siempre Sale):
 
-Frecuencia de cada número (0–45)
-Top 10 más y menos salidores
-Estadísticas globales (media, desvío, etc.)
-Ejecución independiente:
-python -m src.dataset_diagnostics
-Salida ejemplo:
-Top 10 más salidores: 14, 25, 27 (35 veces cada uno)
-Top 10 menos salidores: 30 (5 veces), 13, 33, ...
+Top 6 más y menos salidores.
 📌 Uso doctrinario: contexto estructural, no base de decisión.
+
+(Para el diagnóstico riguroso con test de chi-cuadrado e intervalos de
+Wilson, ver src/statistical_diagnostics.py, en la sección "Refuerzo
+técnico" más abajo.)
+
 src/predictive_analysis.py
 Entrena modelos simples (ej. frecuencia, recencia)
 No predice el futuro → solo genera "señal" como insumo
@@ -119,13 +119,14 @@ Combina señales con suavizado bayesiano:
 Frecuencia histórica
 Recencia (última aparición)
 Co-ocurrencia (números que salen juntos)
-📄 src/ensemble_decision.py
-Integra múltiples fuentes en un único ranking:
+📄 src/models/aggressive_tradicional_optimizer.py (y src/models/ensemble_model.py)
+Integran múltiples fuentes en un único ranking:
 
-Señal ML
-Filtro probabilístico
-Resultado: ensemble_df (números ordenados por prioridad)
-📄 src/stability_analysis.py
+Frecuencia histórica
+Recencia (fríos emergentes)
+Co-ocurrencia (números que salen juntos)
+Resultado: ensemble_df / ensemble_numbers (números ordenados por prioridad)
+📄 src/analysis/stability_monitor.py
 Mide si el criterio es estable en el tiempo:
 
 Persistence: ¿los mismos números aparecen repetidamente?
@@ -167,7 +168,9 @@ Si WEAK_VALID → selecciona 6 números de un pool ampliado (top 12)
 Si VALID → usa top 6 directamente
 Si INVALID → ABSTAIN (no juega)
 src/decision_memory.py
-Registra cada decisión en data/decision_memory.json:
+Registra cada decisión en data/memory/decision_memory.json
+(el registro previo a este módulo, de la primera corrida de prototipo,
+quedó archivado en data/memory/archive/):
 
 json
 {
@@ -357,10 +360,14 @@ pytest tests/ -v
   (`output/quini6_lab.log`) y consola.
 - `final_runner.py` ahora envuelve el pipeline central en un
   try/except que, ante cualquier error inesperado, aplica la política
-  **FAILSAFE = ABSTAIN** ya definida en `src/config.py`, en vez de
-  crashear con un traceback crudo.
-- Si falta `config/system_config.yaml` o está corrupto, el sistema usa
-  una configuración por defecto en vez de detenerse.
+  **FAILSAFE = ABSTAIN**: no se emite ninguna selección de números, en
+  vez de crashear con un traceback crudo.
+- `config/system_config.yaml` es la única fuente de verdad para los
+  parámetros del sistema. Si falta o está corrupto, `final_runner.py`
+  usa un `DEFAULT_CONFIG` mínimo de emergencia (no una configuración
+  paralela completa) que solo evita el crash directo, y avisa en el
+  modo impreso (`EMERGENCIA_SIN_CONFIG`) que está corriendo en ese
+  modo degradado en vez de detenerse.
 - Si falta el CSV de datos o tiene un formato inválido, se informa el
   problema de forma clara en vez de un stack trace.
 
