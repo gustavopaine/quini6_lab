@@ -15,12 +15,6 @@ from src.data_loader import DataValidationError
 from src.reporting.dashboard import Quini6Dashboard
 from src.analysis.drift_detector import run_comprehensive_drift_analysis
 from src.data_loader import load_raw_data
-from src.predictive_analysis import train_models, predict_next_draw
-from src.probabilistic_filter import compute_probabilistic_scores
-from src.models.ensemble_model import (
-    get_ensemble_recommendation,
-    calculate_ensemble_scores,
-)
 from src.analysis.stability_monitor import run_advanced_stability_analysis
 from src.decision_validity import evaluate_decision_validity
 from src.exploration_policy import apply_exploration_policy
@@ -242,20 +236,7 @@ def main():
     # --------------------------------------------------
     try:
         # --------------------------------------------------
-        # 3. MODELOS PREDICTIVOS (SEÑAL ML) - Mantenido para compatibilidad
-        # --------------------------------------------------
-        models = train_models(df_tradicional)
-        ml_prediction = predict_next_draw(models, df_tradicional.iloc[-1])
-        print("\n🤖 Señal ML generada")
-
-        # --------------------------------------------------
-        # 4. FILTRO PROBABILÍSTICO - Mantenido para compatibilidad
-        # --------------------------------------------------
-        prob_df = compute_probabilistic_scores(df_tradicional)
-        print("🎯 Filtro probabilístico aplicado")
-
-        # --------------------------------------------------
-        # 5. OPTIMIZADOR AGRESIVO PARA TRADICIONAL (5-6 ACIERTOS)
+        # 3. OPTIMIZADOR AGRESIVO PARA TRADICIONAL (5-6 ACIERTOS)
         # --------------------------------------------------
         print(
             "🔥 Generando combinación AGRESIVA para TRADICIONAL (objetivo: 5-6 aciertos)..."
@@ -295,30 +276,26 @@ def main():
             print(f"📊 Confianza cuántica: {confidence:.3f}")
 
         # --------------------------------------------------
-        # 6. ANÁLISIS DE ESTABILIDAD AVANZADO (NUEVO)
+        # 4. ANÁLISIS DE ESTABILIDAD AVANZADO (NUEVO)
         # --------------------------------------------------
         stability_results = run_advanced_stability_analysis(df_tradicional, config)
         stability_metrics = stability_results["stability_metrics"]
         print("📐 Estabilidad avanzada evaluada")
 
         # --------------------------------------------------
-        # 6b. DETECCIÓN DE DERIVA CONCEPTUAL
+        # 4b. DETECCIÓN DE DERIVA CONCEPTUAL
         # --------------------------------------------------
         drift_results = run_comprehensive_drift_analysis(df_tradicional, config)
         print(f"🌊 Deriva conceptual detectada: {drift_results['overall_drift_detected']}")
 
         # --------------------------------------------------
-        # 7. EVALUACIÓN DE VALIDEZ DEL CRITERIO
+        # 5. EVALUACIÓN DE VALIDEZ DEL CRITERIO
         # --------------------------------------------------
-        decision_validity = evaluate_decision_validity(
-            ensemble_df=ensemble_df,
-            stability=stability_metrics,
-            ml_prediction=ml_prediction,
-        )
+        decision_validity = evaluate_decision_validity(stability=stability_metrics)
         print(f"🧠 Validez del criterio: {decision_validity['status']}")
 
         # --------------------------------------------------
-        # 8. POLÍTICA DE EXPLORACIÓN / ACCIÓN
+        # 6. POLÍTICA DE EXPLORACIÓN / ACCIÓN
         # --------------------------------------------------
         exploration_result = apply_exploration_policy(
             ensemble_df=ensemble_df,
@@ -327,7 +304,7 @@ def main():
         )
 
         # --------------------------------------------------
-        # 9. REGISTRO EN MEMORIA DOCTRINARIA
+        # 7. REGISTRO EN MEMORIA DOCTRINARIA
         # --------------------------------------------------
         decision_memory = DecisionMemory()
         decision_memory.record_decision(
@@ -339,7 +316,7 @@ def main():
         )
 
         # --------------------------------------------------
-        # 10. REPORTE FINAL
+        # 8. REPORTE FINAL
         # --------------------------------------------------
         report = generate_decision_report(
             ensemble_df=ensemble_df,
@@ -362,7 +339,7 @@ def main():
         sys.exit(1)
 
     # --------------------------------------------------
-    # 11. CONTROL DE JUGADA CONTRA SORTEO REAL
+    # 9. CONTROL DE JUGADA CONTRA SORTEO REAL
     # --------------------------------------------------
     audit_config = config.get("reporting", {}).get("audit", {})
     save_audit = audit_config.get("save_to_file", True)
@@ -407,7 +384,7 @@ def main():
             save_audit_to_file(report_audit, f"output/audit_quini6_{draw_date}.txt")
 
     # --------------------------------------------------
-    # 12. GENERACIÓN DE DASHBOARD INTERACTIVO
+    # 10. GENERACIÓN DE DASHBOARD INTERACTIVO
     # --------------------------------------------------
     print("\n📊 ¿Quieres generar un dashboard interactivo?")
     print("Ingresa 's' para sí, cualquier otra tecla para omitir:")

@@ -1,5 +1,3 @@
-import pandas as pd
-
 from src.decision_validity import evaluate_decision_validity
 from src.decision_doctrine import get_doctrine, is_action_allowed, explain_state
 
@@ -15,24 +13,24 @@ def _stability(persistence, robustness, entropy, window_overlaps):
 
 def test_valid_when_all_thresholds_met():
     stability = _stability(0.9, 0.9, 3.5, [0.9, 0.8, 0.75])
-    result = evaluate_decision_validity(pd.DataFrame(), stability, None)
+    result = evaluate_decision_validity(stability)
     assert result["status"] == "VALID"
 
 
 def test_weak_valid_when_window_overlap_low():
     stability = _stability(0.9, 0.9, 3.5, [0.9, 0.5, 0.4])  # overlap mínimo bajo
-    result = evaluate_decision_validity(pd.DataFrame(), stability, None)
+    result = evaluate_decision_validity(stability)
     assert result["status"] == "WEAK_VALID"
 
 
 def test_invalid_when_persistence_low():
     stability = _stability(0.5, 0.9, 3.5, [0.9, 0.8, 0.75])
-    result = evaluate_decision_validity(pd.DataFrame(), stability, None)
+    result = evaluate_decision_validity(stability)
     assert result["status"] == "INVALID"
 
 
 def test_invalid_when_stability_info_missing():
-    result = evaluate_decision_validity(pd.DataFrame(), {}, None)
+    result = evaluate_decision_validity({})
     assert result["status"] == "INVALID"
 
 

@@ -20,18 +20,21 @@ MIN_WINDOW_OVERLAP = 0.70
 # ============================
 
 
-def evaluate_decision_validity(
-    ensemble_df,
-    stability,
-    ml_prediction,
-):
+def evaluate_decision_validity(stability):
     """
-    Determina el estado del criterio bajo incertidumbre.
+    Determina el estado del criterio bajo incertidumbre a partir de las
+    métricas de estabilidad (persistence, robustness, entropy,
+    window_sensitivity).
 
     Retorna uno de los estados:
     - VALID
     - WEAK_VALID (Opción B)
     - INVALID
+
+    NOTA: esta función antes recibía también 'ensemble_df' y
+    'ml_prediction' como parámetros, pero nunca los usaba -- la
+    clasificación siempre dependió solo de 'stability'. Se quitaron
+    para que la firma no sugiera una influencia que no existía.
     """
 
     persistence = stability.get("persistence_mean")

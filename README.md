@@ -83,15 +83,20 @@ El archivo debe tener columnas: fecha, tradicional, la_segunda, revancha, siempr
 Ejecuta el flujo completo:
 
 Carga datos
-Genera señal ML
-Filtra probabilísticamente
-Construye ensamble
-Evalúa estabilidad
-Determina validez del criterio
+Construye la combinación (optimizador agresivo, con fallback cuántico-híbrido)
+Evalúa estabilidad avanzada y deriva conceptual
+Determina validez del criterio (según la estabilidad)
 Aplica política doctrinaria
 Registra en memoria
 Imprime informe
 ✅ No decide números → solo coordina módulos.
+
+(src/predictive_analysis.py y src/probabilistic_filter.py existieron
+antes como parte de este flujo, pero sus salidas nunca llegaban a
+influir en la decisión final -- se calculaban y se descartaban. Se
+sacaron del pipeline de final_runner.py para que el informe no sugiera
+una influencia de "señal ML" que no existía. Siguen disponibles como
+herramientas independientes vía run_check.py.)
 
 📄 src/data_loader.py
 Lee quini6_historico.csv
@@ -109,16 +114,19 @@ Top 6 más y menos salidores.
 Wilson, ver src/statistical_diagnostics.py, en la sección "Refuerzo
 técnico" más abajo.)
 
-src/predictive_analysis.py
-Entrena modelos simples (ej. frecuencia, recencia)
-No predice el futuro → solo genera "señal" como insumo
-Salida: ranking de números probables
-📄 src/probabilistic_filter.py
-Combina señales con suavizado bayesiano:
+📄 src/predictive_analysis.py y src/probabilistic_filter.py
+(herramientas independientes, no forman parte del pipeline de
+decisión de final_runner.py -- ver nota más arriba)
 
-Frecuencia histórica
-Recencia (última aparición)
-Co-ocurrencia (números que salen juntos)
+src/predictive_analysis.py entrena modelos simples (ej. frecuencia,
+recencia) y genera una "señal" a modo de ranking de números probables.
+No predice el futuro. Se puede correr por separado con
+python -m src.predictive_analysis, o ver run_check.py.
+
+src/probabilistic_filter.py combina frecuencia histórica, recencia y
+co-ocurrencia con suavizado bayesiano en un score. Se puede correr por
+separado con python -m src.probabilistic_filter, o ver run_check.py.
+
 📄 src/models/aggressive_tradicional_optimizer.py (y src/models/ensemble_model.py)
 Integran múltiples fuentes en un único ranking:
 
