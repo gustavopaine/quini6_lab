@@ -21,6 +21,7 @@ from src.exploration_policy import apply_exploration_policy
 from src.decision_report import generate_decision_report
 from src.decision_memory import DecisionMemory
 from src.draw_checker import (
+    parse_combinacion,
     compare_sets_with_draw,
     generate_detailed_audit_report,
     save_audit_to_file,
@@ -92,17 +93,6 @@ def cargar_dataset_crudo(filepath: str) -> pd.DataFrame:
     df = df[df["fecha"].notna()]
     df = df[df["fecha"].str.match(r"\d{4}-\d{2}-\d{2}", na=False)]
     return df.reset_index(drop=True)
-
-
-def parse_combinacion(celda):
-    """Convierte '02-18-22...' en [2,18,22,...]"""
-    if pd.isna(celda) or celda == "":
-        return []
-    nums_str = str(celda).replace(" ", "").split("-")
-    try:
-        return [int(x) for x in nums_str]
-    except ValueError:
-        return []
 
 
 def diagnosticar_por_modalidad(df):
