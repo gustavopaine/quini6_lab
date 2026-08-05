@@ -2,6 +2,14 @@
 tradicional_optimizer.py
 
 Optimizador cuántico-híbrido para maximizar aciertos en Tradicional.
+
+Este módulo tenía también calculate_tradicional_confidence_quantum(),
+una fórmula ad-hoc con un piso matemático de 0.5 (nunca bajaba de ahí)
+que en la práctica siempre daba 1.0 con datos reales. Se quitó: la
+confianza que usa el pipeline ahora es
+decision_validity.calculate_stability_confidence(), derivada de las
+mismas métricas de estabilidad que clasifican el criterio, no de una
+heurística de conteos por optimizador.
 """
 
 from collections import Counter
@@ -64,21 +72,3 @@ def optimize_tradicional_hybrid(df_tradicional, n=6):
 
     # Convertir a int para evitar problemas con numpy types
     return [int(num) for num in final_combination[:n]]
-
-
-def calculate_tradicional_confidence_quantum(df_tradicional, ensemble):
-    """Calcula confianza cuántica para la combinación."""
-    all_numbers = []
-    for _, row in df_tradicional.iterrows():
-        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
-            all_numbers.append(int(row[col]))
-
-    counter = Counter(all_numbers)
-    total_draws = len(df_tradicional)
-
-    avg_amplitude = sum(counter.get(num, 0) / total_draws for num in ensemble)
-    unique_count = len(set(ensemble))
-    coherence = unique_count / len(ensemble)
-
-    confidence = min(avg_amplitude * 10 + coherence * 0.5, 1.0)
-    return confidence

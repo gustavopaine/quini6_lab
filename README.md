@@ -483,13 +483,33 @@ para el estado actual. Ver tests de regresión
 `test_exploration_policy_weak_valid_never_escalates_to_act_even_with_high_confidence`
 y `test_exploration_policy_valid_never_produces_explore_type_action`.
 
-Nota aparte, sin resolver todavía: el piso matemático de 0.5 en ambas
-fórmulas de `confidence` sigue vigente -- son fórmulas ad-hoc no
-validadas por backtesting (el mismo tipo de heurística que
-`src/statistical_diagnostics.py` existe para reemplazar, pero que
-nunca llegó a conectarse con `exploration_policy.py`). Arreglar eso
-requeriría diseñar y backtestear una métrica de confianza real, que
-es un trabajo aparte de esta corrección de doctrina.
+**Tercera parte, resuelta después: la fórmula de confianza en sí.**
+`calculate_aggressive_confidence()` y
+`calculate_tradicional_confidence_quantum()` se **eliminaron**.
+Eran heurísticas ad-hoc de conteos ("2 calientes + 3 fríos ⇒ +0.5 fijo
+de piso") nunca validadas por backtesting -- exactamente el tipo de
+fórmula que `src/statistical_diagnostics.py` existe para reemplazar,
+pero que nunca se conectó con `exploration_policy.py`.
+
+En su lugar, `src/decision_validity.py` ahora expone
+`calculate_stability_confidence(stability)`, que reutiliza las
+**mismas** 4 métricas y umbrales que ya clasifican el criterio
+(`MIN_PERSISTENCE`, `MIN_ROBUSTNESS`, `MIN_ENTROPY`,
+`MIN_WINDOW_OVERLAP`): calcula la razón valor/umbral de cada una y
+devuelve el mínimo (el eslabón más débil), recortado a `[0, 1]`. No es
+una fórmula nueva sin medir -- es la misma vara con la que
+`evaluate_decision_validity()` ya decide `VALID`/`WEAK_VALID`/`INVALID`,
+solo que continua en vez de binaria.
+
+Verificado empíricamente contra el dataset real en varios tamaños de
+historial (15 a 92 sorteos): la confianza ahora **varía** con los
+datos (0.677, 0.677, 0.677, 0.500, 0.677 según el subconjunto), en vez
+de valer siempre 1.0 como las fórmulas que reemplaza. Y con un mismo
+estado `WEAK_VALID`, un `window_overlap` decente da `EXPLORE_AGGRESSIVE`
+mientras que uno muy bajo da `ABSTAIN` -- el gradiente de agresividad
+que antes era matemáticamente inalcanzable ahora responde de verdad a
+la fuerza real del criterio. Ver tests en
+`tests/test_decision_validity_and_doctrine.py`.
 
 ### 🔄 Actualización automática del dataset (nuevo)
 

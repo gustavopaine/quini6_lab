@@ -16,7 +16,7 @@ from src.reporting.dashboard import Quini6Dashboard
 from src.analysis.drift_detector import run_comprehensive_drift_analysis
 from src.data_loader import load_raw_data
 from src.analysis.stability_monitor import run_advanced_stability_analysis
-from src.decision_validity import evaluate_decision_validity
+from src.decision_validity import evaluate_decision_validity, calculate_stability_confidence
 from src.exploration_policy import apply_exploration_policy
 from src.decision_report import generate_decision_report
 from src.decision_memory import DecisionMemory
@@ -235,35 +235,24 @@ def main():
         try:
             from src.models.aggressive_tradicional_optimizer import (
                 optimize_tradicional_aggressive,
-                calculate_aggressive_confidence,
             )
 
             ensemble_numbers = optimize_tradicional_aggressive(df_tradicional, n=6)
-            confidence = calculate_aggressive_confidence(df_tradicional, ensemble_numbers)
-
             ensemble_df = pd.DataFrame(
                 {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
             )
             print(f"🎯 Combinación AGRESIVA TRADICIONAL: {ensemble_numbers}")
-            print(f"📊 Confianza agresiva: {confidence:.3f}")
 
         except ImportError:
             # Fallback al optimizador cuántico
             print("⚠️  Optimizador agresivo no disponible. Usando optimizador cuántico...")
-            from src.models.tradicional_optimizer import (
-                optimize_tradicional_hybrid,
-                calculate_tradicional_confidence_quantum,
-            )
+            from src.models.tradicional_optimizer import optimize_tradicional_hybrid
 
             ensemble_numbers = optimize_tradicional_hybrid(df_tradicional, n=6)
-            confidence = calculate_tradicional_confidence_quantum(
-                df_tradicional, ensemble_numbers
-            )
             ensemble_df = pd.DataFrame(
                 {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
             )
             print(f"✅ Combinación TRADICIONAL: {ensemble_numbers}")
-            print(f"📊 Confianza cuántica: {confidence:.3f}")
 
         # --------------------------------------------------
         # 4. ANÁLISIS DE ESTABILIDAD AVANZADO (NUEVO)
@@ -279,6 +268,13 @@ def main():
         print(f"🌊 Deriva conceptual detectada: {drift_results['overall_drift_detected']}")
 
         # --------------------------------------------------
+        # 4c. CONFIANZA (derivada de las métricas de estabilidad, NO de
+        # una fórmula ad-hoc por optimizador -- ver decision_validity.py)
+        # --------------------------------------------------
+        confidence = calculate_stability_confidence(stability_metrics)
+        print(f"📊 Confianza (basada en estabilidad): {confidence:.3f}")
+
+        # --------------------------------------------------
         # 5. EVALUACIÓN DE VALIDEZ DEL CRITERIO
         # --------------------------------------------------
         decision_validity = evaluate_decision_validity(stability=stability_metrics)
@@ -290,7 +286,7 @@ def main():
         exploration_result = apply_exploration_policy(
             ensemble_df=ensemble_df,
             decision_validity=decision_validity,
-            confidence=confidence if "confidence" in locals() else None,
+            confidence=confidence,
         )
 
         # --------------------------------------------------

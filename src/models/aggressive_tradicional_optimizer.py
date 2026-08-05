@@ -24,6 +24,14 @@ puede y no puede hacer:
 Esta función se mantiene como una forma más de generar una combinación
 a partir de estadística descriptiva, al mismo nivel que "top frecuencia"
 o "aleatoria" -- no como una técnica con ventaja demostrada.
+
+Este módulo tenía también calculate_aggressive_confidence(), una
+fórmula ad-hoc con un piso matemático de 0.5 (nunca bajaba de ahí) que
+en la práctica siempre daba 1.0 con datos reales. Se quitó: la
+confianza que usa el pipeline ahora es
+decision_validity.calculate_stability_confidence(), derivada de las
+mismas métricas de estabilidad que clasifican el criterio, no de una
+heurística de conteos por optimizador.
 """
 
 import numpy as np
@@ -124,24 +132,3 @@ def optimize_tradicional_aggressive(df_tradicional, n=6):
                 break
 
     return [int(num) for num in final_combination[:6]]
-
-
-def calculate_aggressive_confidence(df_tradicional, ensemble):
-    """
-    Calcula confianza agresiva (más optimista).
-    """
-    all_numbers = []
-    for _, row in df_tradicional.iterrows():
-        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
-            all_numbers.append(int(row[col]))
-
-    counter = Counter(all_numbers)
-    total_draws = len(df_tradicional)
-
-    # Confianza basada en diversidad y cobertura
-    hot_count = sum(1 for num in ensemble if counter.get(num, 0) > total_draws * 0.1)
-    cold_count = sum(1 for num in ensemble if counter.get(num, 0) == 0)
-
-    # Fórmula agresiva: recompensa la mezcla caliente/frío
-    confidence = min((hot_count * 0.3 + cold_count * 0.2 + 0.5), 1.0)
-    return confidence
