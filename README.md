@@ -460,6 +460,37 @@ para que el estado `INVALID` fuerce `ABSTAIN` sin excepciones,
 independientemente del valor de `confidence`. Ver test de regresión en
 `tests/test_exploration_policy_and_draw_checker.py`.
 
+**Segunda parte del mismo bug, encontrada después:** la corrección
+anterior solo cubría `INVALID`. La rama de `confidence` seguía sin
+distinguir `VALID` de `WEAK_VALID` -- devolvía `EXPLOIT_AGGRESSIVE`
+(una acción de tipo `ACT`) con confianza alta en ambos casos, aunque
+`decision_doctrine.py` prohíbe explícitamente `ACT` en estado
+`WEAK_VALID` (solo permite `EXPLORE`). Esto no era solo teórico: las
+fórmulas de `calculate_aggressive_confidence()` y
+`calculate_tradicional_confidence_quantum()` tienen un piso matemático
+de 0.5 (por una constante `+0.5` fija en la fórmula) y, verificado
+empíricamente contra el dataset real en varios tamaños de historial,
+siempre devuelven exactamente 1.0. Es decir: en cada corrida real del
+sistema, `WEAK_VALID` terminaba en jugada completa, nunca en la
+exploración cautelosa que la doctrina manda.
+
+Se corrigió `apply_exploration_policy()` para que el *tipo* de acción
+(`ACT` vs `EXPLORE` vs `ABSTAIN`) lo determine siempre
+`decision_doctrine.py` según el estado, y `confidence` solo module la
+variante agresiva dentro de ese tipo (o la baje a `ABSTAIN` si es muy
+baja) -- nunca puede escalar más allá de lo que la doctrina permite
+para el estado actual. Ver tests de regresión
+`test_exploration_policy_weak_valid_never_escalates_to_act_even_with_high_confidence`
+y `test_exploration_policy_valid_never_produces_explore_type_action`.
+
+Nota aparte, sin resolver todavía: el piso matemático de 0.5 en ambas
+fórmulas de `confidence` sigue vigente -- son fórmulas ad-hoc no
+validadas por backtesting (el mismo tipo de heurística que
+`src/statistical_diagnostics.py` existe para reemplazar, pero que
+nunca llegó a conectarse con `exploration_policy.py`). Arreglar eso
+requeriría diseñar y backtestear una métrica de confianza real, que
+es un trabajo aparte de esta corrección de doctrina.
+
 ### 🔄 Actualización automática del dataset (nuevo)
 
 `update_data.py` busca sorteos publicados desde la última vez que se

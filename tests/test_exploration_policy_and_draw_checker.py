@@ -18,11 +18,6 @@ def test_exploration_policy_high_confidence_is_exploit_aggressive():
     assert result["selection"] == [1, 2, 3, 4, 5, 6]
 
 
-def test_exploration_policy_medium_confidence_is_explore_aggressive():
-    result = apply_exploration_policy(_ensemble_df(), {"status": "VALID"}, confidence=0.4)
-    assert result["action"] == "EXPLORE_AGGRESSIVE"
-
-
 def test_exploration_policy_low_confidence_abstains():
     result = apply_exploration_policy(_ensemble_df(), {"status": "VALID"}, confidence=0.1)
     assert result["action"] == "ABSTAIN"
@@ -42,6 +37,33 @@ def test_exploration_policy_invalid_status_forces_abstain_even_with_high_confide
     result = apply_exploration_policy(_ensemble_df(), {"status": "INVALID"}, confidence=0.95)
     assert result["action"] == "ABSTAIN"
     assert result["selection"] is None
+
+
+def test_exploration_policy_weak_valid_never_escalates_to_act_even_with_high_confidence():
+    """
+    Regresión: decision_doctrine.py prohíbe explícitamente la acción ACT
+    (EXPLOIT/EXPLOIT_AGGRESSIVE) en estado WEAK_VALID -- solo permite
+    EXPLORE. Antes de esta corrección, la rama de 'confidence' ignoraba
+    el estado (solo miraba si era INVALID) y devolvía EXPLOIT_AGGRESSIVE
+    con confianza alta sin importar si el estado era VALID o WEAK_VALID.
+    Como las fórmulas de 'confidence' en la práctica siempre valen 1.0
+    (piso matemático de 0.5 en ambas), esto significaba que WEAK_VALID
+    terminaba siempre en jugada completa, contradiciendo la doctrina.
+    """
+    result = apply_exploration_policy(_ensemble_df(), {"status": "WEAK_VALID"}, confidence=0.95)
+    assert result["action"] == "EXPLORE_AGGRESSIVE"
+    assert result["action"] != "EXPLOIT_AGGRESSIVE"
+
+
+def test_exploration_policy_valid_never_produces_explore_type_action():
+    """
+    Regresión: decision_doctrine.py prohíbe EXPLORE en estado VALID --
+    solo permite ACT. Con confianza media (>=0.3), la variante debe
+    seguir siendo del tipo que la doctrina permite (EXPLOIT_AGGRESSIVE),
+    nunca EXPLORE_AGGRESSIVE.
+    """
+    result = apply_exploration_policy(_ensemble_df(), {"status": "VALID"}, confidence=0.4)
+    assert result["action"] == "EXPLOIT_AGGRESSIVE"
 
 
 def test_parse_combinacion_valid_string():
