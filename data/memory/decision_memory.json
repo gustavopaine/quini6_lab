@@ -319,5 +319,45 @@
             "robustness": 0.6,
             "window_overlap_min": 0.6
         }
+    },
+    {
+        "timestamp": "2026-08-05T14:22:09",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            5,
+            28,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
+    },
+    {
+        "timestamp": "2026-08-05T14:34:02",
+        "criterion_state": "INVALID",
+        "policy": "ABSTAIN",
+        "ensemble_numbers": [
+            27,
+            5,
+            28,
+            0,
+            1,
+            2
+        ],
+        "exploration_numbers": null,
+        "stability_metrics": {
+            "persistence_mean": 0.8333333333333334,
+            "entropy": 2.302585092994046,
+            "robustness": 0.6,
+            "window_overlap_min": 0.6
+        }
     }
 ]
