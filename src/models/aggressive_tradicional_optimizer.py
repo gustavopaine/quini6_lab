@@ -109,7 +109,14 @@ def optimize_tradicional_aggressive(df_tradicional, n=6):
                 combination.append(num)
 
     # 6. Asegurar longitud exacta y convertir a int
-    final_combination = list(set(combination))[:6]
+    # OJO: se deduplica con dict.fromkeys(), no con set(). combination ya
+    # se construye sin duplicados (calientes, fríos y wildcard se eligen
+    # explícitamente evitando solaparse), así que esto no cambia qué
+    # números quedan -- pero un set() no garantiza el orden de inserción,
+    # y por lo tanto revolvía la prioridad real (2 calientes + 3 fríos +
+    # 1 wildcard) que decision_report.py presenta como "números
+    # priorizados". dict.fromkeys() preserva ese orden.
+    final_combination = list(dict.fromkeys(combination))[:6]
     while len(final_combination) < 6:
         for num in range(46):
             if num not in final_combination:
