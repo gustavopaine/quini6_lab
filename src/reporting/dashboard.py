@@ -35,32 +35,19 @@ class Quini6Dashboard:
         plt.style.use('seaborn-v0_8')
         sns.set_palette("husl")
         
-    def plot_ensemble_composition(self, ensemble_numbers, model_contributions=None, 
+    def plot_ensemble_composition(self, ensemble_numbers,
                                 title="Composición del Ensamble Dinámico"):
         """
         Visualiza la composición del ensamble dinámico.
         """
         fig, ax = plt.subplots(1, 1, figsize=(12, 6))
-        
+
         # Crear datos para el gráfico
         numbers = ensemble_numbers
         positions = range(1, len(numbers) + 1)
-        
-        # Colores según contribución de modelos
-        if model_contributions:
-            colors = []
-            for num in numbers:
-                if num in model_contributions.get('frequency', []):
-                    colors.append('#FF6B6B')  # Rojo - Frecuencia
-                elif num in model_contributions.get('recency', []):
-                    colors.append('#4ECDC4')  # Verde - Recencia
-                elif num in model_contributions.get('cooccurrence', []):
-                    colors.append('#45B7D1')  # Azul - Co-ocurrencia
-                else:
-                    colors.append('#96CEB4')  # Verde claro - Otros
-        else:
-            colors = ['#FF6B6B'] * len(numbers)
-        
+
+        colors = ['#FF6B6B'] * len(numbers)
+
         bars = ax.bar(positions, [1] * len(numbers), color=colors, alpha=0.8)
         
         # Añadir etiquetas con los números
@@ -73,16 +60,6 @@ class Quini6Dashboard:
         ax.set_title(title, fontsize=16, fontweight='bold')
         ax.set_xticks(positions)
         ax.set_ylim(0, 1.2)
-        
-        # Leyenda
-        if model_contributions:
-            legend_elements = [
-                plt.Rectangle((0,0),1,1, facecolor='#FF6B6B', label='Frecuencia'),
-                plt.Rectangle((0,0),1,1, facecolor='#4ECDC4', label='Recencia'),
-                plt.Rectangle((0,0),1,1, facecolor='#45B7D1', label='Co-ocurrencia'),
-                plt.Rectangle((0,0),1,1, facecolor='#96CEB4', label='Otros')
-            ]
-            ax.legend(handles=legend_elements, loc='upper right')
         
         plt.tight_layout()
         filename = f"{self.output_dir}/ensemble_composition_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
