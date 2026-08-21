@@ -576,3 +576,7 @@ técnica puede extraer ventaja predictiva de un sorteo mecánico
 independiente sorteo a sorteo — usar `run_backtest.py` para verificarlo
 con datos en vez de asumirlo por el nombre de la función.
 
+## 📜 Licencia
+
+Este proyecto está bajo licencia MIT. Ver [LICENSE](LICENSE) para el texto completo.
+
