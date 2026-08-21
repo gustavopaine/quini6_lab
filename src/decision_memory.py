@@ -8,8 +8,11 @@ Preserva trazabilidad y disciplina del proceso.
 """
 
 import json
+import logging
 import os
 from datetime import datetime
+
+logger = logging.getLogger("quini6_lab.decision_memory")
 
 
 class DecisionMemory:
@@ -42,9 +45,52 @@ class DecisionMemory:
         try:
             with open(self.memory_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return data if isinstance(data, list) else []
-        except (json.JSONDecodeError, FileNotFoundError):
+        except FileNotFoundError:
             return []
+        except json.JSONDecodeError as e:
+            logger.warning(
+                "Memoria doctrinaria '%s' tiene JSON corrupto (%s). Se respalda "
+                "el archivo original antes de continuar con una memoria vacía "
+                "-- el historial NO se pierde, queda en el respaldo.",
+                self.memory_path, e,
+            )
+            self._backup_corrupt_memory_file()
+            return []
+
+        if not isinstance(data, list):
+            logger.warning(
+                "Memoria doctrinaria '%s' no tiene el formato esperado (lista "
+                "de decisiones); encontrado %s. Se respalda el archivo "
+                "original antes de continuar con una memoria vacía -- el "
+                "contenido NO se pierde, queda en el respaldo.",
+                self.memory_path, type(data).__name__,
+            )
+            self._backup_corrupt_memory_file()
+            return []
+
+        return data
+
+    def _backup_corrupt_memory_file(self):
+        """
+        Preserva el archivo de memoria corrupto/mal formado renombrándolo
+        (sufijo .corrupt.bak, o .corrupt.<timestamp>.bak si ya existe un
+        respaldo previo) en vez de dejar que la próxima record_decision()
+        lo sobreescriba en silencio con una sola entrada nueva.
+        """
+        backup_path = f"{self.memory_path}.corrupt.bak"
+        if os.path.exists(backup_path):
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_path = f"{self.memory_path}.corrupt.{timestamp}.bak"
+
+        try:
+            os.replace(self.memory_path, backup_path)
+            logger.warning("Respaldo del archivo corrupto guardado en '%s'.", backup_path)
+        except OSError as e:
+            logger.error(
+                "No se pudo respaldar el archivo corrupto '%s' (%s) -- se "
+                "sobreescribirá sin respaldo en la próxima record_decision().",
+                self.memory_path, e,
+            )
 
     def _save_memory(self, memory):
         with open(self.memory_path, "w", encoding="utf-8") as f:

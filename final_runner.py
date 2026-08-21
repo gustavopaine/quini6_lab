@@ -229,7 +229,10 @@ def main():
         # 3. OPTIMIZADOR AGRESIVO PARA TRADICIONAL (5-6 ACIERTOS)
         # --------------------------------------------------
         print(
-            "🔥 Generando combinación AGRESIVA para TRADICIONAL (objetivo: 5-6 aciertos)..."
+            "🔥 Generando combinación AGRESIVA para TRADICIONAL (objetivo heredado: "
+            "5-6 aciertos -- el backtest walk-forward mide que este optimizador NO "
+            "supera al azar; ver aclaración doctrinaria en el módulo y la tabla de "
+            "resultados en README.md)..."
         )
 
         try:
@@ -238,6 +241,7 @@ def main():
             )
 
             ensemble_numbers = optimize_tradicional_aggressive(df_tradicional, n=6)
+            strategy_used = "aggressive_tradicional_optimizer"
             ensemble_df = pd.DataFrame(
                 {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
             )
@@ -249,6 +253,7 @@ def main():
             from src.models.tradicional_optimizer import optimize_tradicional_hybrid
 
             ensemble_numbers = optimize_tradicional_hybrid(df_tradicional, n=6)
+            strategy_used = "tradicional_optimizer (cuántico-híbrido, fallback)"
             ensemble_df = pd.DataFrame(
                 {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
             )
@@ -310,6 +315,7 @@ def main():
             exploration_result=exploration_result,
             stability_metrics=stability_metrics,
             dataset_diagnostics_by_modalidad=diag_modalidad,
+            strategy_used=strategy_used,
         )
 
         print("\n" + "=" * 60)
