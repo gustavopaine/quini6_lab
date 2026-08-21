@@ -37,7 +37,7 @@ Los 7 restantes quedan pendientes, documentados como Known issues.
 ### Revisado (Reviewed)
 
 - `/code-review` sobre el diff completo (solo tests + docs) antes de
-  comitear, según lo acordado para esta versión. Encontró 9 problemas de
+  comitear, según lo acordado para esta versión. Encontró 10 problemas de
   calidad en los tests nuevos (ninguno en `src/`): un conteo de tests
   desactualizado en el README (decía 53, muy por detrás incluso de los 62
   ya existentes antes de esta versión), una aserción de reintentos que no
@@ -47,7 +47,10 @@ Los 7 restantes quedan pendientes, documentados como Known issues.
   teardown, y duplicación de datos sintéticos/helpers entre varios archivos
   (`FakeResponse`, el dataset de desplazamiento de números calientes,
   el builder de `stability_metrics`, el dict de comparación por
-  modalidad). Los 7 primeros se corrigieron; los 2 restantes (recomputar un
+  modalidad -- este último se consolidó solo en 2 de los 3 archivos que lo
+  duplicaban; el tercero, `test_decision_validity_and_doctrine.py`, se dejó
+  sin tocar a propósito por tener una firma distinta y ser previo a esta
+  sesión). 8 de los 10 se corrigieron; los 2 restantes (recomputar un
   cálculo barato varias veces, entrenar un RandomForest dos veces en un
   archivo de 2 tests) se evaluaron y se dejaron como están —
   microoptimización prematura sobre datos sintéticos de 10 filas, no un
