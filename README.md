@@ -1,5 +1,5 @@
 📊 Sistema de Decisión Bajo Incertidumbre – QUINI 6
-Versión Oficial 1.0 – Enero 2026
+Versión Oficial 1.1.0 – Agosto 2026
 Desarrollado por: Sargento IV Gustavo Eduardo PAINEF – Departamento I Personal
 Normativa aplicable: OE JEMGE Nro 1060/10 (2015), ROP-11-06, PON Cdo DE 3
 
