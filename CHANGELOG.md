@@ -4,6 +4,122 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 versionado según [SemVer](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-08-21
+
+Cierra la mayoría de los pendientes de cobertura de tests dejados abiertos en
+la 1.1.0: agrega 128 tests de caracterización nuevos sobre 14 módulos que no
+tenían ninguno, y corrige el drift de documentación del README. De los 9
+bugs reales que aparecieron al escribir esos tests, todos se documentaron
+primero (test que afirma el comportamiento observado + comentario `# BUG
+SOSPECHADO`), separando deliberadamente "agregar cobertura" de "arreglar lo
+que la cobertura encuentra". Dos de los 9 ya se corrigieron: el descarte
+silencioso de historial en `DecisionMemory` (commit `458ae89`, parte de una
+auditoría de doctrina aparte) y el chequeo de verdad en
+`generate_decision_report` que confundía una selección vacía con una
+abstención real (corregido directamente en esta versión, ver más abajo).
+Los 7 restantes quedan pendientes, documentados como Known issues.
+
+### Agregado (Added)
+
+- 128 tests nuevos, suite completa ahora en 190 tests (todos verdes):
+  `tests/test_stability_monitor.py` (12), `tests/test_drift_detector.py` (8),
+  `tests/test_decision_memory.py` (14), `tests/test_decision_report.py` (12),
+  `tests/test_ensemble_model.py` (9), `tests/test_cooccurrence_model.py` (10),
+  `tests/test_frequency_model.py` (7), `tests/test_recency_model.py` (9),
+  `tests/test_statistical_entanglement.py` (12),
+  `tests/test_predictive_analysis.py` (5),
+  `tests/test_probabilistic_filter.py` (11), `tests/test_dashboard.py` (13),
+  `tests/test_run_check.py` (2), y 4 tests nuevos apendeados a
+  `tests/test_data_updater.py` cubriendo directamente `_fetch_html()`
+  (reintentos, backoff y bloqueo por `robots.txt`, antes solo mockeada por
+  completo en los tests de más alto nivel).
+
+### Revisado (Reviewed)
+
+- `/code-review` sobre el diff completo (solo tests + docs) antes de
+  comitear, según lo acordado para esta versión. Encontró 9 problemas de
+  calidad en los tests nuevos (ninguno en `src/`): un conteo de tests
+  desactualizado en el README (decía 53, muy por detrás incluso de los 62
+  ya existentes antes de esta versión), una aserción de reintentos que no
+  verificaba el conteo real de llamadas, un nombre de test que contradecía
+  lo que afirmaba, fuga de estado global de matplotlib/seaborn entre archivos
+  de test sin
+  teardown, y duplicación de datos sintéticos/helpers entre varios archivos
+  (`FakeResponse`, el dataset de desplazamiento de números calientes,
+  el builder de `stability_metrics`, el dict de comparación por
+  modalidad). Los 7 primeros se corrigieron; los 2 restantes (recomputar un
+  cálculo barato varias veces, entrenar un RandomForest dos veces en un
+  archivo de 2 tests) se evaluaron y se dejaron como están —
+  microoptimización prematura sobre datos sintéticos de 10 filas, no un
+  problema real hoy.
+
+### Corregido (Fixed)
+
+- Bloque de dependencias inline en el README, desactualizado desde la 1.1.0:
+  ahora remite a `requirements.txt` en vez de listar una copia parcial y
+  desincronizada de 3 paquetes.
+- `src/decision_report.py::generate_decision_report` trataba una lista de
+  selección vacía (`[]`) igual que una abstención real, porque tanto la
+  línea "Selección aplicada" como el veredicto de "DECISIÓN FINAL" (y,
+  desde el arreglo del hallazgo de doctrina de esta misma versión, la
+  sección "COMBINACIÓN GENERADA") se decidían con un chequeo de verdad
+  (`if exploration_result.get("selection")`) que trata `None` y `[]` como
+  igual de "falsy" en Python. Si `selection=[]` llegara a darse junto a una
+  acción que no es ABSTAIN, el informe diría "Acción: EXPLORE" en una línea
+  y "abstención racional" en la siguiente -- una contradicción interna en
+  el mismo informe. Cambiado a `exploration_result.get("selection") is not
+  None`, que distingue "no hay selección porque hubo ABSTAIN" (el único
+  caso donde `exploration_policy.py` pone `selection=None`) de "hay una
+  selección, aunque sea vacía, porque no hubo ABSTAIN". Hoy este caso no se
+  dispara en la práctica -- `exploration_policy.py` solo devuelve
+  `selection=None` junto con `action="ABSTAIN"`, o una lista no vacía junto
+  con cualquier otra acción -- pero la función ya no depende de esa
+  garantía externa para reportar la doctrina correctamente. Test de
+  regresión en `tests/test_decision_report.py`.
+
+### Conocido, no resuelto en esta versión (Known issues)
+
+Bugs reales encontrados al escribir los tests de esta versión, documentados
+en el test correspondiente (comentario `# BUG SOSPECHADO`) pero **no**
+corregidos — decisión explícita para esta versión, separar "agregar
+cobertura" de "arreglar lo que la cobertura encuentra":
+
+- `src/analysis/drift_detector.py::detect_drift_between_periods` solo compara
+  la forma agregada del histograma de frecuencias (media/std/skew/kurtosis)
+  entre dos períodos, nunca qué números específicos están calientes. Un
+  desplazamiento completo de qué números salen (ej. período 1 solo números
+  1-15, período 2 solo 31-45) no cambia la forma del histograma y pasa
+  completamente inadvertido — mientras que `stability_monitor.detect_structural_breaks`
+  sí detecta ese mismo caso correctamente.
+- ✅ **CORREGIDO** (commit `458ae89`): `src/decision_memory.py::DecisionMemory._load_memory`
+  descartaba en silencio todo el historial previo si el archivo de memoria
+  existía pero tenía JSON corrupto o mal formado, perdiendo la trazabilidad
+  que el módulo dice preservar. Ahora loggea un warning explícito y respalda
+  el archivo original (`.corrupt.bak`) antes de continuar con memoria vacía.
+- `src/models/recency_model.py::calculate_recency_scores` degenera a
+  puntaje cero para todos los números en `decay_factor=1.0`, un valor límite
+  que el propio docstring de la función declara válido.
+- `src/models/statistical_entanglement.py::find_quantum_correlated_numbers`
+  puede devolver `0` (nunca un número válido del Quini 6) como relleno de
+  empate cuando se piden más resultados que números con correlación real.
+- `src/models/cooccurrence_model.py::get_top_cooccurring_numbers` devuelve
+  lista vacía en vez de hacer fallback a los números más frecuentes cuando
+  no hay `target_number` y `min_support` filtra todas las reglas — el
+  fallback sí existe para la rama con `target_number`, pero no para esta.
+- `src/models/ensemble_model.py::analyze_ensemble_composition` hardcodea
+  `n=10` al listar los modelos individuales para auditoría, ignorando el `n`
+  configurado, mientras que el ensemble total (`ensemble_top`) sí lo
+  respeta — el desglose de auditoría puede no corresponder al total que
+  dice estar auditando.
+- `src/probabilistic_filter.py::window_frequencies` no valida `window<=0`:
+  con `window=0` produce una división por cero silenciosa (`0/0`), dejando
+  `probabilidad_window` en `NaN` para todos los números en vez de validar o
+  devolver cero.
+- `src/reporting/dashboard.py::Quini6Dashboard.generate_complete_dashboard`
+  acepta y documenta un parámetro `drift_results` que el cuerpo del método
+  nunca lee ni usa — el mismo patrón de parámetro muerto que
+  `model_contributions`, ya eliminado en la 1.1.0.
+
 ## [1.1.0] - 2026-08-21
 
 Corrige tres bugs de doctrina/orden que afectaban la decisión real emitida

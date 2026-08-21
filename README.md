@@ -1,5 +1,5 @@
 📊 Sistema de Decisión Bajo Incertidumbre – QUINI 6
-Versión Oficial 1.1.0 – Agosto 2026
+Versión Oficial 1.2.0 – Agosto 2026
 Desarrollado por: Sargento IV Gustavo Eduardo PAINEF – Departamento I Personal
 Normativa aplicable: OE JEMGE Nro 1060/10 (2015), ROP-11-06, PON Cdo DE 3
 
@@ -120,7 +120,7 @@ por qué se sacaron del pipeline):
 │   └── probabilistic_filter.py   ← Score bayesiano freq+recencia+co-ocurrencia -- ver run_check.py
 ```
 
-Y `tests/` -- suite pytest (53 tests a la fecha de este documento).
+Y `tests/` -- suite pytest (194 tests a la fecha de este documento).
 
 🔧 Requisitos
 Windows 10/11
@@ -138,11 +138,10 @@ cd quini6_lab
 Verás (venv) al inicio de la línea → estás dentro del entorno.
 
 3. Instalar dependencias
-Crea el archivo requirements.txt con este contenido:
-pandas>=2.0.0
-scikit-learn>=1.3.0
-numpy>=1.24.0
-Luego instala:
+El archivo requirements.txt ya está en el repo (`pandas`, `scikit-learn`,
+`numpy`, `scipy`, `matplotlib`, `seaborn`, `pyyaml`, `pytest`, `requests`,
+`beautifulsoup4` — ver el archivo para los pisos de versión exactos).
+Solo instala:
 pip install -r requirements.txt
 4. Preparar datos
 Coloca tu archivo quini6_historico.csv en data/raw/.
@@ -422,9 +421,16 @@ por herramientas estadísticas estándar:
 
 ### 🧪 Suite de tests (pytest)
 
-`tests/` cubre `data_loader`, `decision_validity`, `decision_doctrine`,
-`exploration_policy`, `draw_checker`, `backtesting` y
-`statistical_diagnostics`.
+`tests/` cubre prácticamente todo `src/`: `data_loader`, `decision_validity`,
+`decision_doctrine`, `decision_memory`, `decision_report`,
+`exploration_policy`, `draw_checker`, `backtesting`,
+`statistical_diagnostics`, `data_updater` (incluida la lógica de reintentos
+de `_fetch_html` con red mockeada), los modelos (`frequency`, `recency`,
+`cooccurrence`, `ensemble`, `statistical_entanglement`,
+`aggressive_tradicional_optimizer`, `tradicional_optimizer`),
+`predictive_analysis`, `probabilistic_filter`, `reporting/dashboard`,
+`analysis/stability_monitor`, `analysis/drift_detector`, `run_check.py` y
+`final_runner.py`.
 
 ```powershell
 pip install -r requirements.txt

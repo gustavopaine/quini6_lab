@@ -77,23 +77,30 @@ def test_report_omits_selection_line_and_states_abstention_when_selection_is_non
     assert "No se emite jugada (abstención racional)." in report
 
 
-def test_report_treats_empty_selection_list_as_abstention_even_when_action_is_not_abstain():
+def test_report_does_not_treat_empty_selection_list_as_abstention_when_action_is_not_abstain():
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
         decision_validity={"status": "WEAK_VALID", "reason": "..."},
         exploration_result={"action": "EXPLORE", "explanation": "...", "selection": []},
         stability_metrics=_stability_metrics(),
     )
-    # BUG SOSPECHADO: la sección "DECISIÓN FINAL" (y la línea "Selección
-    # aplicada") se deciden con `if exploration_result.get("selection")`,
-    # que trata una lista vacía igual que None. Si algún día una política
-    # devolviera action="EXPLORE" con selection=[] (en vez de None), el
-    # informe diría "abstención racional" pese a que la acción registrada
-    # no es ABSTAIN -- una inconsistencia entre lo que dice "Acción:" y lo
-    # que dice "DECISIÓN FINAL" en el mismo informe.
+    # Regresión: antes, "DECISIÓN FINAL" y "Selección aplicada" se decidían
+    # con `if exploration_result.get("selection")` (chequeo de verdad), que
+    # trata None y [] igual de "falsy" -- una selection=[] junto a una
+    # acción que no es ABSTAIN hacía que el informe dijera "abstención
+    # racional" pese a que "Acción:" decía otra cosa. Ahora el chequeo es
+    # `is not None`, que distingue "no hay selección porque hubo ABSTAIN"
+    # de "hay una selección (aunque sea vacía) porque no hubo ABSTAIN".
+    # exploration_policy.py no produce hoy esta combinación en la práctica
+    # (solo devuelve selection=None junto con action="ABSTAIN", o una lista
+    # no vacía junto con cualquier otra acción) -- este test fija el
+    # comportamiento correcto por si ese contrato cambiara en el futuro.
     assert "Acción: EXPLORE" in report
-    assert "No se emite jugada (abstención racional)." in report
-    assert "Selección aplicada" not in report
+    assert "No se emite jugada (abstención racional)." not in report
+    assert "Se emite jugada bajo política de exploración controlada." in report
+    # La sección de combinación también sigue el mismo criterio: al no
+    # haber ABSTAIN, se muestra igual que con cualquier otra jugada.
+    assert "COMBINACIÓN GENERADA" in report
 
 
 def test_report_includes_modalidad_diagnostics_section_when_provided():

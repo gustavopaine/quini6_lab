@@ -1,0 +1,126 @@
+import pytest
+
+from src.models.ensemble_model import (
+    analyze_ensemble_composition,
+    calculate_ensemble_scores,
+    get_ensemble_recommendation,
+)
+
+
+def test_calculate_ensemble_scores_combines_all_three_models_with_default_weights(sample_draws_df):
+    ensemble_df = calculate_ensemble_scores(sample_draws_df)
+
+    assert list(ensemble_df.columns) == ['numero', 'ensemble_score']
+    assert ensemble_df.shape == (38, 2)
+    assert not ensemble_df['numero'].duplicated().any()
+
+    top10 = list(ensemble_df.head(10)['numero'])
+    assert top10 == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+    assert ensemble_df.iloc[0]['ensemble_score'] == pytest.approx(14.0)
+
+    numbers_seen = set(sample_draws_df[[f'n{i}' for i in range(1, 7)]].values.flatten())
+    numbers_never_scored = numbers_seen - set(ensemble_df['numero'])
+    assert numbers_never_scored == {39, 40}
+
+
+def test_calculate_ensemble_scores_is_reproducible_across_repeated_calls(sample_draws_df):
+    first = calculate_ensemble_scores(sample_draws_df)
+    second = calculate_ensemble_scores(sample_draws_df)
+
+    assert first.equals(second)
+
+
+def test_calculate_ensemble_scores_respects_custom_weights_and_parameters(sample_draws_df):
+    config = {
+        'models': {
+            'weights': {'frequency': 0.5, 'recency': 0.0, 'cooccurrence': 0.5},
+            'parameters': {
+                'frequency': {'n': 5},
+                'recency': {'n': 5, 'decay_factor': 0.9},
+                'cooccurrence': {'n': 5, 'min_support': 0.05},
+            },
+        }
+    }
+
+    ensemble_df = calculate_ensemble_scores(sample_draws_df, config)
+    top5 = ensemble_df.head(5)
+
+    assert list(top5['numero']) == [1, 2, 3, 4, 5]
+    assert list(top5['ensemble_score']) == pytest.approx([20.0, 19.0, 18.0, 17.0, 16.0])
+
+
+def test_calculate_ensemble_scores_treats_empty_config_dict_same_as_default(sample_draws_df):
+    with_none = calculate_ensemble_scores(sample_draws_df, None)
+    with_empty_dict = calculate_ensemble_scores(sample_draws_df, {})
+
+    assert with_none.equals(with_empty_dict)
+
+
+def test_get_ensemble_recommendation_returns_top_n_numbers_by_score(sample_draws_df):
+    assert get_ensemble_recommendation(sample_draws_df, n=6) == [1, 2, 3, 4, 5, 6]
+    assert get_ensemble_recommendation(sample_draws_df, n=10) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+
+
+def test_get_ensemble_recommendation_with_custom_config_reflects_its_weights(sample_draws_df):
+    config = {
+        'models': {
+            'weights': {'frequency': 0.5, 'recency': 0.0, 'cooccurrence': 0.5},
+            'parameters': {
+                'frequency': {'n': 5},
+                'recency': {'n': 5, 'decay_factor': 0.9},
+                'cooccurrence': {'n': 5, 'min_support': 0.05},
+            },
+        }
+    }
+
+    assert get_ensemble_recommendation(sample_draws_df, n=3, config=config) == [1, 2, 3]
+
+
+def test_get_ensemble_recommendation_returns_all_scored_numbers_when_n_exceeds_them(sample_draws_df):
+    result = get_ensemble_recommendation(sample_draws_df, n=50)
+
+    assert len(result) == 38
+    assert result[:10] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+
+
+def test_analyze_ensemble_composition_returns_expected_keys_and_default_weights(sample_draws_df):
+    analysis = analyze_ensemble_composition(sample_draws_df)
+
+    assert set(analysis.keys()) == {
+        'ensemble_top',
+        'model_contributions',
+        'weights_used',
+        'individual_models',
+    }
+    assert analysis['weights_used'] == {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
+    assert analysis['ensemble_top'] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+    assert analysis['model_contributions'] == {'frequency': 6, 'cooccurrence': 9, 'recency': 4}
+    assert set(analysis['individual_models'].keys()) == {'frequency', 'recency', 'cooccurrence'}
+    assert len(analysis['individual_models']['frequency']) == 10
+
+
+def test_analyze_ensemble_composition_individual_model_lists_ignore_configured_n_parameters(sample_draws_df):
+    config = {
+        'models': {
+            'weights': {'frequency': 1.0, 'recency': 0.0, 'cooccurrence': 0.0},
+            'parameters': {
+                'frequency': {'n': 3},
+                'recency': {'n': 3, 'decay_factor': 0.9},
+                'cooccurrence': {'n': 3, 'min_support': 0.05},
+            },
+        }
+    }
+
+    analysis = analyze_ensemble_composition(sample_draws_df, config)
+
+    # BUG SOSPECHADO: analyze_ensemble_composition ignora los "parameters" (n) del
+    # config para armar individual_models -- llama a get_top_frequency_numbers,
+    # get_top_recency_numbers y generate_cooccurrence_recommendation con n=10
+    # hardcodeado (ver líneas 127-129 de ensemble_model.py), mientras que
+    # ensemble_top sí usa el n=3 configurado (vía get_ensemble_recommendation ->
+    # calculate_ensemble_scores). Para una función cuyo propósito documentado es
+    # "auditoría" de la composición del ensamble, esto hace que individual_models
+    # no refleje los parámetros realmente usados para construir el ensamble
+    # auditado.
+    assert len(analysis['individual_models']['frequency']) == 10
+    assert analysis['ensemble_top'] == [1, 2, 3, 6, 7, 8]

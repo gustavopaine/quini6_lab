@@ -27,6 +27,17 @@ from src.data_updater import (
 from datetime import date
 
 
+class FakeResponse:
+    def __init__(self, status_code, text=""):
+        self.status_code = status_code
+        self.text = text
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import src.data_updater as du
+            raise du.requests.HTTPError(f"status {self.status_code}")
+
+
 SAMPLE_DRAW_HTML = """
 <html><body>
 <p>QUINI 6 Nro: 3392 - 19/7/2026</p>
@@ -261,15 +272,6 @@ def test_robots_allow_uses_custom_user_agent_not_blocked_by_waf(monkeypatch):
     """
     import src.data_updater as du
 
-    class FakeResponse:
-        def __init__(self, status_code, text=""):
-            self.status_code = status_code
-            self.text = text
-
-        def raise_for_status(self):
-            if self.status_code >= 400:
-                raise du.requests.HTTPError(f"status {self.status_code}")
-
     def fake_get(url, headers=None, timeout=None):
         # Solo responde 200 con contenido válido si el caller mandó
         # nuestro User-Agent identificable (simula un WAF que bloquea
@@ -281,3 +283,86 @@ def test_robots_allow_uses_custom_user_agent_not_blocked_by_waf(monkeypatch):
     monkeypatch.setattr(du.requests, "get", fake_get)
 
     assert _robots_allow("https://ejemplo.test/quini6.asp") is True
+
+
+def test_fetch_html_returns_text_on_first_successful_attempt(monkeypatch):
+    import src.data_updater as du
+
+    calls = []
+
+    def fake_get(url, headers=None, timeout=None):
+        calls.append(url)
+        if url.endswith("robots.txt"):
+            return FakeResponse(200, "User-agent: *\nAllow: /\n")
+        return FakeResponse(200, "<html>ok</html>")
+
+    monkeypatch.setattr(du.requests, "get", fake_get)
+    monkeypatch.setattr(du.time, "sleep", lambda *_: None)
+
+    result = du._fetch_html("https://ejemplo.test/quini6.asp")
+
+    assert result == "<html>ok</html>"
+    assert calls.count("https://ejemplo.test/quini6.asp") == 1
+
+
+def test_fetch_html_retries_after_transient_failure_and_succeeds(monkeypatch):
+    import src.data_updater as du
+
+    page_call_count = {"n": 0}
+
+    def fake_get(url, headers=None, timeout=None):
+        if url.endswith("robots.txt"):
+            return FakeResponse(200, "User-agent: *\nAllow: /\n")
+        page_call_count["n"] += 1
+        if page_call_count["n"] == 1:
+            raise du.requests.RequestException("timeout simulado")
+        return FakeResponse(200, "<html>ok tras reintento</html>")
+
+    monkeypatch.setattr(du.requests, "get", fake_get)
+    monkeypatch.setattr(du.time, "sleep", lambda *_: None)
+
+    result = du._fetch_html("https://ejemplo.test/quini6.asp")
+
+    assert result == "<html>ok tras reintento</html>"
+    assert page_call_count["n"] > 1
+
+
+def test_fetch_html_raises_data_update_error_when_all_retries_fail(monkeypatch):
+    import src.data_updater as du
+
+    page_call_count = {"n": 0}
+
+    def fake_get(url, headers=None, timeout=None):
+        if url.endswith("robots.txt"):
+            return FakeResponse(200, "User-agent: *\nAllow: /\n")
+        page_call_count["n"] += 1
+        raise du.requests.RequestException("fallo persistente simulado")
+
+    monkeypatch.setattr(du.requests, "get", fake_get)
+    monkeypatch.setattr(du.time, "sleep", lambda *_: None)
+
+    with pytest.raises(du.DataUpdateError):
+        du._fetch_html("https://ejemplo.test/quini6.asp", max_retries=1)
+
+    # max_retries=1 debe traducirse en exactamente 2 intentos de página (el
+    # inicial + 1 reintento) -- sin esto, un regreso a max_retries ignorado
+    # o un off-by-one seguiría levantando DataUpdateError y pasando el test.
+    assert page_call_count["n"] == 2
+
+
+def test_fetch_html_raises_data_update_error_when_robots_txt_disallows(monkeypatch):
+    import src.data_updater as du
+
+    calls = []
+
+    def fake_get(url, headers=None, timeout=None):
+        calls.append(url)
+        return FakeResponse(200, "User-agent: *\nDisallow: /\n")
+
+    monkeypatch.setattr(du.requests, "get", fake_get)
+    monkeypatch.setattr(du.time, "sleep", lambda *_: None)
+
+    with pytest.raises(du.DataUpdateError):
+        du._fetch_html("https://ejemplo.test/quini6.asp")
+
+    assert calls == ["https://ejemplo.test/robots.txt"]

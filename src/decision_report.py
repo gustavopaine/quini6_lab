@@ -21,7 +21,12 @@ def generate_decision_report(
     strategy_used=None,
 ):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    has_selection = bool(exploration_result.get("selection"))
+    # is not None (no truthy check): exploration_policy.py solo pone
+    # 'selection' en None cuando la acción es ABSTAIN -- una lista vacía
+    # (si alguna vez ocurriera junto a una acción que no es ABSTAIN) no debe
+    # confundirse con una abstención real, aunque ambas sean "falsy" en
+    # Python.
+    has_selection = exploration_result.get("selection") is not None
 
     lines = []
 
