@@ -1,10 +1,17 @@
-pandas>=2.0
-scikit-learn>=1.4
-numpy>=1.24.0
-scipy>=1.10.0
-matplotlib>=3.7.0
-seaborn>=0.12.0
-pyyaml>=6.0
-pytest>=7.4.0
-requests>=2.31.0
-beautifulsoup4>=4.12.0
+# Versiones fijadas con == (no >=) para que el entorno sea reproducible entre
+# máquinas: rangos abiertos permitieron que pandas/numpy/scikit-learn avanzaran
+# varias major versions por detrás del pin real sin que nadie lo notara (ver
+# CHANGELOG v1.4.0). Estas son las versiones instaladas y verificadas contra
+# la suite completa (196 tests, pytest tests/ -v). Para actualizar
+# deliberadamente: subir la versión acá, correr la suite completa, y dejar
+# constancia en el CHANGELOG del motivo del bump.
+pandas==3.0.5
+scikit-learn==1.9.0
+numpy==2.4.6
+scipy==1.17.1
+matplotlib==3.11.1
+seaborn==0.13.2
+pyyaml==6.0.3
+pytest==9.1.1
+requests==2.34.2
+beautifulsoup4==4.15.0
