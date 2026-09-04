@@ -114,20 +114,39 @@ def analyze_ensemble_composition(df: pd.DataFrame, config: dict = None) -> dict:
     Args:
         df (pd.DataFrame): DataFrame con datos históricos
         config (dict): Configuración del sistema (opcional)
-        
+
     Returns:
         dict: Análisis detallado de la composición del ensamble
     """
     if config is None:
         weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
+        model_params = {
+            'frequency': {'n': 20},
+            'recency': {'n': 20, 'decay_factor': 0.95},
+            'cooccurrence': {'n': 20, 'min_support': 0.05}
+        }
     else:
-        weights = config.get('models', {}).get('weights', 
+        weights = config.get('models', {}).get('weights',
                                              {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3})
-    
-    freq_top = get_top_frequency_numbers(df, n=10)
-    recency_top = get_top_recency_numbers(df, n=10)
-    cooccur_top = generate_cooccurrence_recommendation(df, n=10)
-    
+        model_params = config.get('models', {}).get('parameters', {})
+
+    # Mismos parámetros que calculate_ensemble_scores usa para construir el
+    # ensamble auditado -- si individual_models usara valores distintos (p.ej.
+    # un n hardcodeado), la auditoría no reflejaría lo que realmente se combinó.
+    freq_top = get_top_frequency_numbers(
+        df, n=model_params.get('frequency', {}).get('n', 20)
+    )
+    recency_top = get_top_recency_numbers(
+        df,
+        n=model_params.get('recency', {}).get('n', 20),
+        decay_factor=model_params.get('recency', {}).get('decay_factor', 0.95)
+    )
+    cooccur_top = generate_cooccurrence_recommendation(
+        df,
+        n=model_params.get('cooccurrence', {}).get('n', 20),
+        min_support=model_params.get('cooccurrence', {}).get('min_support', 0.05)
+    )
+
     ensemble_top = get_ensemble_recommendation(df, n=10, config=config)
     
     # Contar contribuciones

@@ -94,12 +94,17 @@ def test_analyze_ensemble_composition_returns_expected_keys_and_default_weights(
     }
     assert analysis['weights_used'] == {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
     assert analysis['ensemble_top'] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
-    assert analysis['model_contributions'] == {'frequency': 6, 'cooccurrence': 9, 'recency': 4}
+    # Corregido (v1.3.0): individual_models ahora usa n=20 por modelo (el mismo
+    # default que calculate_ensemble_scores, no el n=10 hardcodeado de antes), así
+    # que más números del ensemble_top caen dentro de cada lista individual y las
+    # contribuciones suben respecto al valor previo ({'frequency': 6,
+    # 'cooccurrence': 9, 'recency': 4}).
+    assert analysis['model_contributions'] == {'frequency': 6, 'cooccurrence': 10, 'recency': 5}
     assert set(analysis['individual_models'].keys()) == {'frequency', 'recency', 'cooccurrence'}
-    assert len(analysis['individual_models']['frequency']) == 10
+    assert len(analysis['individual_models']['frequency']) == 20
 
 
-def test_analyze_ensemble_composition_individual_model_lists_ignore_configured_n_parameters(sample_draws_df):
+def test_analyze_ensemble_composition_individual_model_lists_respect_configured_n_parameters(sample_draws_df):
     config = {
         'models': {
             'weights': {'frequency': 1.0, 'recency': 0.0, 'cooccurrence': 0.0},
@@ -113,14 +118,15 @@ def test_analyze_ensemble_composition_individual_model_lists_ignore_configured_n
 
     analysis = analyze_ensemble_composition(sample_draws_df, config)
 
-    # BUG SOSPECHADO: analyze_ensemble_composition ignora los "parameters" (n) del
-    # config para armar individual_models -- llama a get_top_frequency_numbers,
-    # get_top_recency_numbers y generate_cooccurrence_recommendation con n=10
-    # hardcodeado (ver líneas 127-129 de ensemble_model.py), mientras que
-    # ensemble_top sí usa el n=3 configurado (vía get_ensemble_recommendation ->
+    # Corregido (v1.3.0): analyze_ensemble_composition ignoraba los "parameters"
+    # (n) del config al armar individual_models -- llamaba a
+    # get_top_frequency_numbers, get_top_recency_numbers y
+    # generate_cooccurrence_recommendation con n=10 hardcodeado, mientras que
+    # ensemble_top sí usaba el n=3 configurado (vía get_ensemble_recommendation ->
     # calculate_ensemble_scores). Para una función cuyo propósito documentado es
-    # "auditoría" de la composición del ensamble, esto hace que individual_models
-    # no refleje los parámetros realmente usados para construir el ensamble
-    # auditado.
-    assert len(analysis['individual_models']['frequency']) == 10
+    # "auditoría" de la composición del ensamble, individual_models ahora refleja
+    # los mismos parámetros realmente usados para construir el ensamble auditado.
+    assert len(analysis['individual_models']['frequency']) == 3
+    assert len(analysis['individual_models']['recency']) == 3
+    assert len(analysis['individual_models']['cooccurrence']) == 3
     assert analysis['ensemble_top'] == [1, 2, 3, 6, 7, 8]
