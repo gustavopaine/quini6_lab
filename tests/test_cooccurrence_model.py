@@ -59,17 +59,17 @@ def test_get_top_cooccurring_numbers_with_unseen_target_falls_back_entirely_to_f
     assert result == [1, 2, 3, 4, 5, 6]
 
 
-def test_get_top_cooccurring_numbers_returns_empty_list_without_target_when_min_support_filters_everything(sample_draws_df):
+def test_get_top_cooccurring_numbers_backfills_with_frequent_numbers_without_target_when_min_support_filters_everything(sample_draws_df):
     result = get_top_cooccurring_numbers(sample_draws_df, target_number=None, n=6, min_support=0.9)
 
-    # BUG SOSPECHADO: cuando se filtran todas las reglas por min_support, la rama
-    # sin target devuelve directamente [] en lugar de completar con los números
-    # más frecuentes (como sí hace la rama con target_number, ver
+    # Corregido (v1.3.0): cuando se filtran todas las reglas por min_support, la
+    # rama sin target devolvía directamente [] en lugar de completar con los
+    # números más frecuentes (como sí hacía la rama con target_number, ver
     # test_get_top_cooccurring_numbers_with_target_returns_its_strongest_associations_first
-    # y su uso del bloque de backfill). El docstring promete "los números con mayor
-    # co-ocurrencia general si no se especifica objetivo", pero aquí no se entrega
-    # ninguno aunque el dataset sí tenga números frecuentes disponibles.
-    assert result == []
+    # y su bloque de backfill). El docstring promete "los números con mayor
+    # co-ocurrencia general si no se especifica objetivo"; ahora también hace
+    # backfill con number_counts cuando no hay reglas suficientes.
+    assert result == [1, 2, 3, 4, 5, 6]
 
 
 def test_get_top_cooccurring_numbers_returns_all_numbers_when_n_exceeds_distinct_numbers_seen(sample_draws_df):

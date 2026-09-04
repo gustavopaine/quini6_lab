@@ -73,7 +73,21 @@ def calculate_cooccurrence_matrix(df: pd.DataFrame, min_support: float = 0.05) -
     }
 
 
-def get_top_cooccurring_numbers(df: pd.DataFrame, target_number: int = None, 
+def _backfill_with_frequent_numbers(result_numbers: list, number_counts: dict, n: int,
+                                   exclude: int = None) -> list:
+    """Completa result_numbers (in-place) con los números más frecuentes hasta llegar a n."""
+    if len(result_numbers) >= n:
+        return result_numbers
+    frequent_numbers = sorted(number_counts.keys(), key=lambda x: number_counts[x], reverse=True)
+    for num in frequent_numbers:
+        if num not in result_numbers and num != exclude:
+            result_numbers.append(num)
+            if len(result_numbers) >= n:
+                break
+    return result_numbers
+
+
+def get_top_cooccurring_numbers(df: pd.DataFrame, target_number: int = None,
                               n: int = 6, min_support: float = 0.05) -> list:
     """
     Obtiene los números que más co-ocurren con un número objetivo,
@@ -103,29 +117,28 @@ def get_top_cooccurring_numbers(df: pd.DataFrame, target_number: int = None,
         # Ordenar por soporte descendente
         associated_numbers.sort(key=lambda x: x[1], reverse=True)
         result_numbers = [num for num, _ in associated_numbers[:n]]
-        
+
         # Si no hay suficientes asociaciones, completar con números frecuentes
-        if len(result_numbers) < n:
-            all_numbers = list(cooccurrence_data['number_counts'].keys())
-            frequent_numbers = sorted(all_numbers, 
-                                    key=lambda x: cooccurrence_data['number_counts'][x], 
-                                    reverse=True)
-            for num in frequent_numbers:
-                if num not in result_numbers and num != target_number:
-                    result_numbers.append(num)
-                    if len(result_numbers) >= n:
-                        break
+        result_numbers = _backfill_with_frequent_numbers(
+            result_numbers, cooccurrence_data['number_counts'], n, exclude=target_number
+        )
     else:
         # Obtener números con mayor co-ocurrencia general
         number_scores = defaultdict(float)
         for rule in rules:
             number_scores[rule['num1']] += rule['support']
             number_scores[rule['num2']] += rule['support']
-        
+
         # Ordenar por score descendente
         sorted_numbers = sorted(number_scores.items(), key=lambda x: x[1], reverse=True)
         result_numbers = [num for num, _ in sorted_numbers[:n]]
-    
+
+        # Si min_support filtró todas las reglas (o no hay suficientes), completar
+        # con los números más frecuentes -- mismo backfill que la rama con target.
+        result_numbers = _backfill_with_frequent_numbers(
+            result_numbers, cooccurrence_data['number_counts'], n
+        )
+
     return result_numbers
 
 
