@@ -4,6 +4,40 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 versionado según [SemVer](https://semver.org/lang/es/).
 
+## [1.4.0] - en progreso
+
+Plan de robustez de ingeniería en 4 fases (estabilizar lo existente, CI
+básico, backlog de bugs documentado, robustez operativa), ejecutado un paso
+a la vez con confirmación explícita entre fases. Esta entrada se completa a
+medida que avanzan las fases; no toca la doctrina del sistema (separación
+señal/decisión, advertencia sobre el azar) -- solo ingeniería.
+
+### FASE 0 -- Estabilizar lo que ya existe
+
+- **Auditoría preventiva de `calculate_ensemble_scores`**: `sort_values`
+  sin clave secundaria dejaba el desempate entre `ensemble_score`s
+  empatados librado a quicksort (no estable, sin garantía entre versiones
+  de pandas/numpy) combinado con el orden de inserción incidental del dict
+  de scores. Se agregó `numero` ascendente como criterio de desempate
+  explícito. Test de regresión que fuerza un empate real (los tres pesos en
+  0.0) y verifica el orden -- antes de este fix, fallaba con parámetros
+  asimétricos elegidos para que la inserción no saliera ascendente por
+  casualidad.
+- **Pesos default del ensamble unificados**: el fallback hardcodeado en
+  `_resolve_ensemble_config` (`{'frequency': 0.4, 'recency': 0.3,
+  'cooccurrence': 0.3}`) estaba desincronizado de
+  `config/system_config.yaml` (`{0.4, 0.4, 0.2}`, fuente de verdad única
+  desde la doctrina v1.1.0). Como este fallback es exactamente lo que usa
+  el modo `EMERGENCIA_SIN_CONFIG` de `final_runner.py` cuando el YAML falta
+  o está corrupto, el sistema degradaba en silencio a pesos distintos de
+  los de operación normal. El fallback ahora refleja el YAML exactamente.
+- **Dependencias fijadas**: `requirements.txt` pasó de rangos abiertos
+  (`pandas>=2.0`, etc.) a versiones exactas (`pandas==3.0.5`,
+  `numpy==2.4.6`, `scikit-learn==1.9.0`, entre otras) para reproducibilidad
+  entre máquinas.
+- **Verificación**: `pytest tests/ -v` -- 197 tests, todos verdes, antes y
+  después de cada cambio de esta fase.
+
 ## [1.3.0] - 2026-09-04
 
 Corrige los 7 bugs documentados como "Conocido, no resuelto" en la 1.2.0
