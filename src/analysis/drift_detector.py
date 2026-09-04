@@ -125,12 +125,10 @@ def detect_drift_between_periods(df: pd.DataFrame, split_ratio: float = 0.5,
         stats_first['frequency_distribution'], stats_second['frequency_distribution']
     )
 
-    # Determinar si hay deriva: cualquiera de las dos señales alcanza la sensibilidad
+    # Determinar si hay deriva: cualquiera de las dos señales alcanza la sensibilidad.
+    # confidence toma la señal más fuerte de las dos, recortada a 1.0.
     drift_detected = normalized_diff > sensitivity or number_level_shift > sensitivity
-    confidence = max(
-        min(normalized_diff / sensitivity, 1.0),
-        min(number_level_shift / sensitivity, 1.0),
-    )
+    confidence = min(max(normalized_diff, number_level_shift) / sensitivity, 1.0)
 
     return {
         'drift_detected': drift_detected,
