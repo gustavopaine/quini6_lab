@@ -55,16 +55,39 @@ def calculate_distribution_stats(df: pd.DataFrame) -> dict:
     }
 
 
-def detect_drift_between_periods(df: pd.DataFrame, split_ratio: float = 0.5, 
+def _total_variation_distance(freq_dist_a: list, freq_dist_b: list) -> float:
+    """
+    Distancia de variación total entre dos distribuciones de frecuencia por
+    número (listas de 46 conteos). 0.0 = distribuciones idénticas, 1.0 =
+    soportes completamente disjuntos (ningún número en común entre periodos).
+    """
+    total_a = sum(freq_dist_a)
+    total_b = sum(freq_dist_b)
+    if total_a == 0 or total_b == 0:
+        return 0.0
+    probs_a = [c / total_a for c in freq_dist_a]
+    probs_b = [c / total_b for c in freq_dist_b]
+    return 0.5 * sum(abs(a - b) for a, b in zip(probs_a, probs_b))
+
+
+def detect_drift_between_periods(df: pd.DataFrame, split_ratio: float = 0.5,
                                sensitivity: float = 0.1) -> dict:
     """
     Detecta deriva entre dos periodos temporales.
-    
+
+    Combina dos señales complementarias: la forma agregada del histograma de
+    frecuencias (media/std/skew/kurtosis) y el desplazamiento a nivel de
+    número individual (number_level_shift, distancia de variación total). La
+    primera sola no detecta un desplazamiento completo de qué números están
+    calientes cuando el histograma conserva la misma forma (ver CHANGELOG
+    v1.3.0); la segunda sí, porque compara directamente qué números
+    concentran la frecuencia en cada periodo.
+
     Args:
         df (pd.DataFrame): DataFrame ordenado por fecha
         split_ratio (float): Proporción para dividir el dataset (0.0-1.0)
         sensitivity (float): Sensibilidad a cambios (0.0-1.0)
-        
+
     Returns:
         dict: Resultados de detección de deriva
     """
@@ -96,15 +119,24 @@ def detect_drift_between_periods(df: pd.DataFrame, split_ratio: float = 0.5,
     ) if max(stats_first['mean_frequency'], stats_second['mean_frequency']) > 0 else 1
     
     normalized_diff = (diff_mean + diff_std + diff_skew + diff_kurt) / (4 * max_possible_diff)
-    
-    # Determinar si hay deriva
-    drift_detected = normalized_diff > sensitivity
-    confidence = min(normalized_diff / sensitivity, 1.0)
-    
+
+    # Desplazamiento a nivel de número individual, independiente de la forma agregada
+    number_level_shift = _total_variation_distance(
+        stats_first['frequency_distribution'], stats_second['frequency_distribution']
+    )
+
+    # Determinar si hay deriva: cualquiera de las dos señales alcanza la sensibilidad
+    drift_detected = normalized_diff > sensitivity or number_level_shift > sensitivity
+    confidence = max(
+        min(normalized_diff / sensitivity, 1.0),
+        min(number_level_shift / sensitivity, 1.0),
+    )
+
     return {
         'drift_detected': drift_detected,
         'confidence': confidence,
         'normalized_difference': normalized_diff,
+        'number_level_shift': number_level_shift,
         'metrics': {
             'first_period': {
                 'draws': len(first_period),

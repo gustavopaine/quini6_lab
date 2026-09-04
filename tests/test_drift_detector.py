@@ -37,19 +37,24 @@ def test_detect_drift_between_periods_returns_empty_result_with_insufficient_his
     assert result == {"drift_detected": False, "confidence": 0.0, "metrics": {}}
 
 
-def test_detect_drift_between_periods_misses_a_complete_shift_in_which_numbers_are_hot(shifting_history_df):
+def test_detect_drift_between_periods_detects_a_complete_shift_in_which_numbers_are_hot(shifting_history_df):
     result = detect_drift_between_periods(shifting_history_df, sensitivity=0.1)
     structural = detect_structural_breaks(shifting_history_df, sensitivity=0.1)
     assert structural["structural_break_detected"]
-    # BUG SOSPECHADO: detect_drift_between_periods solo compara la FORMA agregada
-    # (media/std/skew/kurtosis) del histograma de 46 frecuencias, no qué números
-    # concretos están calientes. Al desplazar todo el conjunto de números activos
-    # de 1-15 a 31-45 entre mitades, el histograma conserva la misma forma (mismo
-    # conteo por número, solo corrido de posición), así que normalized_difference
-    # queda ~0 y no se detecta deriva -- pese a que detect_structural_breaks (módulo
-    # hermano, mismo dataset) sí marca un cambio estructural con confianza 1.0.
-    assert not result["drift_detected"]
+    # Corregido (v1.3.0): detect_drift_between_periods comparaba solo la FORMA
+    # agregada (media/std/skew/kurtosis) del histograma de 46 frecuencias, no qué
+    # números concretos están calientes. Al desplazar todo el conjunto de números
+    # activos de 1-15 a 31-45 entre mitades, el histograma conserva la misma forma
+    # (mismo conteo por número, solo corrido de posición), así que
+    # normalized_difference (la métrica de forma) sigue dando ~0. Se agregó
+    # number_level_shift: distancia de variación total entre las distribuciones de
+    # frecuencia por número de cada periodo, que sí detecta el desplazamiento
+    # completo (soportes disjuntos -> shift = 1.0) y ahora participa en
+    # drift_detected/confidence junto con la métrica de forma existente.
+    assert result["drift_detected"]
     assert result["normalized_difference"] == pytest.approx(0.0, abs=1e-9)
+    assert result["number_level_shift"] == pytest.approx(1.0)
+    assert result["confidence"] == pytest.approx(1.0)
 
 
 def test_detect_recent_drift_uses_whole_dataset_for_both_periods_when_history_too_short(sample_draws_df):
@@ -76,7 +81,7 @@ def test_run_comprehensive_drift_analysis_uses_default_config_when_none_given(sa
     assert result["config_used"] == {"sensitivity": 0.1, "recent_window": 30, "historical_window": 100}
 
 
-def test_run_comprehensive_drift_analysis_flags_overall_drift_from_recent_window_alone(shifting_history_df):
+def test_run_comprehensive_drift_analysis_flags_overall_drift_from_period_and_recent_window(shifting_history_df):
     config = {
         "analysis": {
             "drift_detector": {
@@ -87,7 +92,12 @@ def test_run_comprehensive_drift_analysis_flags_overall_drift_from_recent_window
         }
     }
     result = run_comprehensive_drift_analysis(shifting_history_df, config)
-    assert not result["period_drift"]["drift_detected"]
+    # Antes de la corrección de number_level_shift (v1.3.0), period_drift no
+    # detectaba este desplazamiento (ver test_detect_drift_between_periods_
+    # detects_a_complete_shift_in_which_numbers_are_hot) y el nombre de este test
+    # reflejaba que la señal venía únicamente de recent_drift. Corregido
+    # drift_detector.py, ambas señales lo detectan ahora.
+    assert result["period_drift"]["drift_detected"]
     assert result["recent_drift"]["recent_drift_detected"]
     assert result["overall_drift_detected"]
     assert result["max_confidence"] == pytest.approx(1.0)
