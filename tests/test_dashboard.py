@@ -156,28 +156,22 @@ def test_generate_complete_dashboard_includes_stability_when_windowed_ensembles_
     assert os.path.exists(result["stability"])
 
 
-def test_generate_complete_dashboard_ignores_the_drift_results_parameter(tmp_path, sample_draws_df):
+def test_generate_complete_dashboard_no_longer_accepts_the_dead_drift_results_parameter(tmp_path, sample_draws_df):
     dashboard = Quini6Dashboard(output_dir=str(tmp_path))
     ensemble_numbers = [5, 12, 23, 34, 41, 45]
     diag_modalidad = SAMPLE_DIAG_MODALIDAD
 
-    result_without_drift = dashboard.generate_complete_dashboard(
-        df_tradicional=sample_draws_df,
-        ensemble_numbers=ensemble_numbers,
-        diag_modalidad=diag_modalidad,
-        drift_results=None,
-    )
-    result_with_garbage_drift = dashboard.generate_complete_dashboard(
-        df_tradicional=sample_draws_df,
-        ensemble_numbers=ensemble_numbers,
-        diag_modalidad=diag_modalidad,
-        drift_results="esto no es una estructura de resultados de deriva valida",
-    )
-
-    # BUG SOSPECHADO: generate_complete_dashboard documenta drift_results en su
-    # docstring ("Resultados de deriva (opcional)") pero el cuerpo del metodo
-    # nunca lee ni usa ese parametro -- ni para generar un grafico de deriva
-    # ni para condicionar ningun otro comportamiento. Pasar un valor invalido
-    # (un string arbitrario en vez de un dict de resultados) no tiene ningun
-    # efecto observable: el conjunto de archivos generados es idéntico.
-    assert set(result_without_drift.keys()) == set(result_with_garbage_drift.keys())
+    # Corregido (v1.3.0): generate_complete_dashboard documentaba drift_results en
+    # su docstring ("Resultados de deriva (opcional)") pero el cuerpo del método
+    # nunca lo leía ni usaba -- ni para generar un gráfico de deriva ni para
+    # condicionar ningún otro comportamiento; el único llamador real
+    # (final_runner.py) tampoco se lo pasaba nunca. Mismo patrón de parámetro
+    # muerto que model_contributions, ya eliminado en la 1.1.0: se quita el
+    # parámetro en vez de dejarlo aceptar y descartar cualquier valor en silencio.
+    with pytest.raises(TypeError):
+        dashboard.generate_complete_dashboard(
+            df_tradicional=sample_draws_df,
+            ensemble_numbers=ensemble_numbers,
+            diag_modalidad=diag_modalidad,
+            drift_results=None,
+        )

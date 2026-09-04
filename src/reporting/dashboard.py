@@ -200,19 +200,17 @@ class Quini6Dashboard:
         
         return filename
     
-    def generate_complete_dashboard(self, df_tradicional, ensemble_numbers, 
-                                 diag_modalidad, stability_results=None, 
-                                 drift_results=None):
+    def generate_complete_dashboard(self, df_tradicional, ensemble_numbers,
+                                 diag_modalidad, stability_results=None):
         """
         Genera un dashboard completo con todos los gráficos.
-        
+
         Args:
             df_tradicional: DataFrame con datos de Tradicional
             ensemble_numbers: Lista de números del ensamble
             diag_modalidad: Diagnóstico por modalidad
             stability_results: Resultados de estabilidad (opcional)
-            drift_results: Resultados de deriva (opcional)
-            
+
         Returns:
             dict: Rutas de los archivos generados
         """
