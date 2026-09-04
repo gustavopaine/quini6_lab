@@ -30,10 +30,19 @@ def _resolve_ensemble_config(config: dict = None) -> tuple:
     antes de compartirlo, un default cambiado en una función y no en la otra volvía
     a romper la fidelidad de la auditoría que ese fix arregló).
 
+    default_weights refleja exactamente models.weights de config/system_config.yaml
+    (fuente de verdad única, doctrina establecida en v1.1.0) y solo se usa cuando
+    config es None o no trae la clave 'models.weights' -- p.ej. el fallback
+    EMERGENCIA_SIN_CONFIG de final_runner.py cuando el YAML falta o está corrupto.
+    Antes de la v1.4.0 este default estaba desincronizado del YAML real
+    ({'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3} acá vs. {0.4, 0.4,
+    0.2} en el YAML), así que el modo de emergencia degradaba a pesos distintos
+    de los que el sistema usa en operación normal, sin que nada lo señalara.
+
     Returns:
         tuple: (weights: dict, model_params: dict)
     """
-    default_weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
+    default_weights = {'frequency': 0.4, 'recency': 0.4, 'cooccurrence': 0.2}
     if config is None:
         model_params = {
             'frequency': {'n': 20},

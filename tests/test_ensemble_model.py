@@ -16,9 +16,14 @@ def test_calculate_ensemble_scores_combines_all_three_models_with_default_weight
     assert ensemble_df.shape == (38, 2)
     assert not ensemble_df['numero'].duplicated().any()
 
+    # Corregido (v1.4.0): el default hardcodeado acá pasó de
+    # {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3} a
+    # {'frequency': 0.4, 'recency': 0.4, 'cooccurrence': 0.2} -- el mismo que
+    # config/system_config.yaml (fuente de verdad única, doctrina v1.1.0) --
+    # así que estos valores dorados cambiaron respecto a versiones previas.
     top10 = list(ensemble_df.head(10)['numero'])
-    assert top10 == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
-    assert ensemble_df.iloc[0]['ensemble_score'] == pytest.approx(14.0)
+    assert top10 == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
+    assert ensemble_df.iloc[0]['ensemble_score'] == pytest.approx(12.0)
 
     numbers_seen = set(sample_draws_df[[f'n{i}' for i in range(1, 7)]].values.flatten())
     numbers_never_scored = numbers_seen - set(ensemble_df['numero'])
@@ -94,8 +99,10 @@ def test_calculate_ensemble_scores_treats_empty_config_dict_same_as_default(samp
 
 
 def test_get_ensemble_recommendation_returns_top_n_numbers_by_score(sample_draws_df):
-    assert get_ensemble_recommendation(sample_draws_df, n=6) == [1, 2, 3, 4, 5, 6]
-    assert get_ensemble_recommendation(sample_draws_df, n=10) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+    # Valores dorados actualizados en v1.4.0 junto con el default de weights
+    # (ver test_calculate_ensemble_scores_combines_all_three_models_with_default_weights).
+    assert get_ensemble_recommendation(sample_draws_df, n=6) == [1, 2, 6, 3, 7, 4]
+    assert get_ensemble_recommendation(sample_draws_df, n=10) == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
 
 
 def test_get_ensemble_recommendation_with_custom_config_reflects_its_weights(sample_draws_df):
@@ -117,7 +124,7 @@ def test_get_ensemble_recommendation_returns_all_scored_numbers_when_n_exceeds_t
     result = get_ensemble_recommendation(sample_draws_df, n=50)
 
     assert len(result) == 38
-    assert result[:10] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+    assert result[:10] == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
 
 
 def test_analyze_ensemble_composition_returns_expected_keys_and_default_weights(sample_draws_df):
@@ -129,8 +136,14 @@ def test_analyze_ensemble_composition_returns_expected_keys_and_default_weights(
         'weights_used',
         'individual_models',
     }
-    assert analysis['weights_used'] == {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
-    assert analysis['ensemble_top'] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 25]
+    # weights_used y ensemble_top actualizados en v1.4.0: el default hardcodeado
+    # en _resolve_ensemble_config pasó a coincidir con config/system_config.yaml
+    # (fuente de verdad única, doctrina v1.1.0), de {0.4, 0.3, 0.3} a
+    # {0.4, 0.4, 0.2}. model_contributions no cambia: es membership contra
+    # individual_models (n=20 cada uno, sin relación con los pesos), no depende
+    # de qué pesos se usaron para ordenar ensemble_top.
+    assert analysis['weights_used'] == {'frequency': 0.4, 'recency': 0.4, 'cooccurrence': 0.2}
+    assert analysis['ensemble_top'] == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
     # Corregido (v1.3.0): individual_models ahora usa n=20 por modelo (el mismo
     # default que calculate_ensemble_scores, no el n=10 hardcodeado de antes), así
     # que más números del ensemble_top caen dentro de cada lista individual y las
