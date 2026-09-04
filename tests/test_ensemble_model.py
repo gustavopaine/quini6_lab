@@ -5,6 +5,8 @@ from src.models.ensemble_model import (
     calculate_ensemble_scores,
     get_ensemble_recommendation,
 )
+from src.models.recency_model import get_top_recency_numbers
+from src.models.cooccurrence_model import generate_cooccurrence_recommendation
 
 
 def test_calculate_ensemble_scores_combines_all_three_models_with_default_weights(sample_draws_df):
@@ -130,3 +132,31 @@ def test_analyze_ensemble_composition_individual_model_lists_respect_configured_
     assert len(analysis['individual_models']['recency']) == 3
     assert len(analysis['individual_models']['cooccurrence']) == 3
     assert analysis['ensemble_top'] == [1, 2, 3, 6, 7, 8]
+
+
+def test_analyze_ensemble_composition_individual_model_lists_use_configured_decay_and_min_support(sample_draws_df):
+    # decay_factor y min_support alejados de los defaults de calculate_ensemble_scores
+    # (0.95 / 0.05): si analyze_ensemble_composition dejara de propagarlos y volviera
+    # a esos defaults en silencio, individual_models divergiría de lo que
+    # get_top_recency_numbers/generate_cooccurrence_recommendation producen con los
+    # valores configurados, y esta comparación directa lo detectaría (a diferencia de
+    # solo verificar longitudes, que no distingue qué decay_factor/min_support se usó).
+    config = {
+        'models': {
+            'weights': {'frequency': 0.0, 'recency': 1.0, 'cooccurrence': 0.0},
+            'parameters': {
+                'frequency': {'n': 3},
+                'recency': {'n': 3, 'decay_factor': 0.5},
+                'cooccurrence': {'n': 3, 'min_support': 0.9},
+            },
+        }
+    }
+
+    analysis = analyze_ensemble_composition(sample_draws_df, config)
+
+    assert analysis['individual_models']['recency'] == get_top_recency_numbers(
+        sample_draws_df, n=3, decay_factor=0.5
+    )
+    assert analysis['individual_models']['cooccurrence'] == generate_cooccurrence_recommendation(
+        sample_draws_df, n=3, min_support=0.9
+    )
