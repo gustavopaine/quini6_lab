@@ -65,6 +65,40 @@ usaron los fixes de la 1.1.0 y los 2 bugs corregidos dentro de la propia
   aceptar y descartar cualquier valor en silencio. Test de regresión en
   `tests/test_dashboard.py`.
 
+### Revisado (Reviewed)
+
+- `/code-review` sobre el diff completo de la 1.3.0 antes de comitear, según
+  lo acordado para este trabajo. No encontró bugs que rompan la corrección de
+  los 7 fixes; encontró 7 hallazgos de calidad/eficiencia/cobertura de test.
+  3 se corrigieron: duplicación exacta de `weights`/`model_params` entre
+  `calculate_ensemble_scores` y `analyze_ensemble_composition` (extraída a
+  `_resolve_ensemble_config`), fórmula de `confidence` en
+  `detect_drift_between_periods` innecesariamente enrevesada
+  (`max(min(a/s,1),min(b/s,1))` → `min(max(a,b)/s,1)`, equivalentes), y un
+  test nuevo de `analyze_ensemble_composition` que solo verificaba longitudes
+  de lista sin probar que `decay_factor`/`min_support` realmente se
+  propagaran (ahora compara contra `get_top_recency_numbers`/
+  `generate_cooccurrence_recommendation` llamadas directamente con esos
+  valores). 1 hallazgo se investigó y se refutó: un finder marcó el default
+  n=20 de `analyze_ensemble_composition` sin config como "cambio de
+  comportamiento silencioso", pero `calculate_ensemble_scores` (sin tocar en
+  este diff) ya usaba n=20 en ese mismo caso -- el fix alinea la auditoría
+  con el cálculo real, no es un bug nuevo. 3 se evaluaron y se dejaron
+  pendientes, documentados aquí en vez de corregirse en silencio:
+  `_total_variation_distance` devuelve 0.0 (no señal, no máximo) cuando
+  `split_ratio` deja un periodo vacío (0.0 o 1.0) -- mismo patrón de
+  degradación que ya usa el resto de la función para evitar división por
+  cero, y ningún llamador real pasa un `split_ratio` distinto del default
+  0.5, así que se acepta como riesgo conocido en vez de agregar manejo
+  especial sin caso de uso; `analyze_ensemble_composition` sigue calculando
+  frecuencia/recencia/co-ocurrencia dos veces (una directa, otra dentro de
+  `get_ensemble_recommendation`) porque `calculate_ensemble_scores` no expone
+  las listas intermedias -- duplicación de trabajo preexistente, no agravada
+  por este fix, que requeriría cambiar el contrato de retorno de
+  `calculate_ensemble_scores` para resolverse; el rango válido de Quini 6
+  (1-45) sigue hardcodeado en varios módulos sin una constante compartida --
+  se propone como tarea aparte, no como parte de este fix puntual.
+
 ## [1.2.0] - 2026-08-21
 
 Cierra la mayoría de los pendientes de cobertura de tests dejados abiertos en
