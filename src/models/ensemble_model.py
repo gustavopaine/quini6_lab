@@ -22,30 +22,44 @@ from src.models.recency_model import get_top_recency_numbers
 from src.models.cooccurrence_model import generate_cooccurrence_recommendation
 
 
-def calculate_ensemble_scores(df: pd.DataFrame, config: dict = None) -> pd.DataFrame:
+def _resolve_ensemble_config(config: dict = None) -> tuple:
     """
-    Calcula puntuaciones combinadas usando un ensamble de modelos.
-    
-    Args:
-        df (pd.DataFrame): DataFrame con datos históricos
-        config (dict): Configuración del sistema (opcional)
-        
+    Resuelve weights y model_params desde config, con los mismos defaults en
+    todos los llamadores. calculate_ensemble_scores y analyze_ensemble_composition
+    comparten este helper para no poder divergir en silencio (ver CHANGELOG v1.3.0:
+    antes de compartirlo, un default cambiado en una función y no en la otra volvía
+    a romper la fidelidad de la auditoría que ese fix arregló).
+
     Returns:
-        pd.DataFrame: DataFrame con columnas ['numero', 'ensemble_score']
+        tuple: (weights: dict, model_params: dict)
     """
+    default_weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
     if config is None:
-        # Configuración por defecto
-        weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
         model_params = {
             'frequency': {'n': 20},
             'recency': {'n': 20, 'decay_factor': 0.95},
             'cooccurrence': {'n': 20, 'min_support': 0.05}
         }
-    else:
-        weights = config.get('models', {}).get('weights', 
-                                             {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3})
-        model_params = config.get('models', {}).get('parameters', {})
-    
+        return default_weights, model_params
+
+    weights = config.get('models', {}).get('weights', default_weights)
+    model_params = config.get('models', {}).get('parameters', {})
+    return weights, model_params
+
+
+def calculate_ensemble_scores(df: pd.DataFrame, config: dict = None) -> pd.DataFrame:
+    """
+    Calcula puntuaciones combinadas usando un ensamble de modelos.
+
+    Args:
+        df (pd.DataFrame): DataFrame con datos históricos
+        config (dict): Configuración del sistema (opcional)
+
+    Returns:
+        pd.DataFrame: DataFrame con columnas ['numero', 'ensemble_score']
+    """
+    weights, model_params = _resolve_ensemble_config(config)
+
     # Obtener top números de cada modelo
     freq_top = get_top_frequency_numbers(
         df, 
@@ -118,17 +132,7 @@ def analyze_ensemble_composition(df: pd.DataFrame, config: dict = None) -> dict:
     Returns:
         dict: Análisis detallado de la composición del ensamble
     """
-    if config is None:
-        weights = {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3}
-        model_params = {
-            'frequency': {'n': 20},
-            'recency': {'n': 20, 'decay_factor': 0.95},
-            'cooccurrence': {'n': 20, 'min_support': 0.05}
-        }
-    else:
-        weights = config.get('models', {}).get('weights',
-                                             {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3})
-        model_params = config.get('models', {}).get('parameters', {})
+    weights, model_params = _resolve_ensemble_config(config)
 
     # Mismos parámetros que calculate_ensemble_scores usa para construir el
     # ensamble auditado -- si individual_models usara valores distintos (p.ej.
