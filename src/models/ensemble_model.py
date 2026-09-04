@@ -99,8 +99,16 @@ def calculate_ensemble_scores(df: pd.DataFrame, config: dict = None) -> pd.DataF
     
     # Convertir a DataFrame
     ensemble_df = pd.DataFrame(list(scores.items()), columns=['numero', 'ensemble_score'])
-    ensemble_df = ensemble_df.sort_values('ensemble_score', ascending=False).reset_index(drop=True)
-    
+    # Desempate explícito por numero ascendente: sort_values sin una clave
+    # secundaria deja el orden entre empates librado a quicksort (no estable) y
+    # al orden de inserción incidental del dict de scores -- ninguno de los dos
+    # es una garantía entre versiones de pandas/numpy (auditoría preventiva,
+    # CHANGELOG v1.4.0). Con la clave secundaria, el resultado es determinista
+    # sin importar el algoritmo de sort.
+    ensemble_df = ensemble_df.sort_values(
+        ['ensemble_score', 'numero'], ascending=[False, True]
+    ).reset_index(drop=True)
+
     return ensemble_df
 
 

@@ -32,6 +32,41 @@ def test_calculate_ensemble_scores_is_reproducible_across_repeated_calls(sample_
     assert first.equals(second)
 
 
+def test_calculate_ensemble_scores_breaks_exact_ties_by_ascending_numero(sample_draws_df):
+    # Auditoría preventiva (FASE 0, v1.4.0): con los tres pesos en 0.0, todo
+    # número que aparezca en algún top-list individual llega a
+    # ensemble_score == 0.0 -- un empate garantizado y reproducible sin
+    # depender de coincidencias del dataset real. Antes de este fix, el
+    # desempate entre estos números dependía del orden de sort_values (quicksort
+    # por default, no estable) combinado con el orden de inserción del dict de
+    # scores -- ninguno de los dos es un criterio explícito, y sort_values sin
+    # kind fijo no garantiza el mismo resultado entre versiones de pandas/numpy.
+    # Ahora el desempate es explícito: numero ascendente.
+    # n asimétricos elegidos para que el orden de inserción en el dict de scores
+    # (frecuencia, luego recencia, luego co-ocurrencia -- el orden real de los
+    # bucles en calculate_ensemble_scores) NO salga ascendente por casualidad:
+    # freq=[1,2,3], recency=[6,7,8,9,15,10], cooccurrence=[1,2,3] ->
+    # inserción [1,2,3,6,7,8,9,15,10] (15 antes que 10). Sin un criterio de
+    # desempate explícito, este test fallaría si alguna vez se dejara de fijar.
+    config = {
+        'models': {
+            'weights': {'frequency': 0.0, 'recency': 0.0, 'cooccurrence': 0.0},
+            'parameters': {
+                'frequency': {'n': 3},
+                'recency': {'n': 6, 'decay_factor': 0.9},
+                'cooccurrence': {'n': 3, 'min_support': 0.05},
+            },
+        }
+    }
+
+    ensemble_df = calculate_ensemble_scores(sample_draws_df, config)
+
+    assert len(ensemble_df) > 1
+    assert (ensemble_df['ensemble_score'] == 0.0).all()
+    numeros = list(ensemble_df['numero'])
+    assert numeros == sorted(numeros)
+
+
 def test_calculate_ensemble_scores_respects_custom_weights_and_parameters(sample_draws_df):
     config = {
         'models': {
