@@ -4,6 +4,67 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 versionado según [SemVer](https://semver.org/lang/es/).
 
+## [1.3.0] - 2026-09-04
+
+Corrige los 7 bugs documentados como "Conocido, no resuelto" en la 1.2.0
+(comentario `# BUG SOSPECHADO` en el test correspondiente), cerrando la
+separación deliberada entre "agregar cobertura" (1.2.0) y "arreglar lo que la
+cobertura encontró" (esta versión). Cada corrección invierte primero la
+aserción del test que documentaba el bug (rojo contra el código viejo) y
+después corrige la implementación (verde), siguiendo el mismo patrón que ya
+usaron los fixes de la 1.1.0 y los 2 bugs corregidos dentro de la propia
+1.2.0.
+
+### Corregido (Fixed)
+
+- `src/analysis/drift_detector.py::detect_drift_between_periods` solo
+  comparaba la forma agregada del histograma de frecuencias
+  (media/std/skew/kurtosis) entre dos periodos, nunca qué números concretos
+  estaban calientes. Un desplazamiento completo de qué números salen (ej.
+  periodo 1 solo 1-15, periodo 2 solo 31-45) no cambiaba la forma del
+  histograma y pasaba inadvertido, mientras que
+  `stability_monitor.detect_structural_breaks` sí lo detectaba con el mismo
+  dataset. Se agregó `number_level_shift` (distancia de variación total entre
+  las distribuciones de frecuencia por número de cada periodo) como señal
+  complementaria; `drift_detected`/`confidence` ahora combinan ambas señales.
+  Tests de regresión en `tests/test_drift_detector.py`.
+- `src/models/recency_model.py::calculate_recency_scores` degeneraba a
+  puntaje cero para todos los números en `decay_factor=1.0`, un valor límite
+  que el propio docstring declara válido (1.0 ** dias_sin_salir == 1 siempre,
+  perdiendo toda la señal). Ese límite ahora usa `dias_sin_salir` directamente
+  como score crudo antes de normalizar, preservando el orden de recencia.
+  Test de regresión en `tests/test_recency_model.py`.
+- `src/models/statistical_entanglement.py::find_quantum_correlated_numbers`
+  podía devolver `0` (nunca un número válido del Quini 6, que usa 1-45) como
+  relleno de empate cuando se pedían más resultados que números con
+  correlación real, porque el candidato iteraba `range(46)`. Corregido a
+  `range(1, 46)`. Test de regresión en `tests/test_statistical_entanglement.py`.
+- `src/models/cooccurrence_model.py::get_top_cooccurring_numbers` devolvía
+  lista vacía en vez de completar con los números más frecuentes cuando no
+  había `target_number` y `min_support` filtraba todas las reglas -- el
+  fallback ya existía para la rama con `target_number` pero no para esta.
+  Extraído a un helper compartido (`_backfill_with_frequent_numbers`) usado
+  por ambas ramas. Test de regresión en `tests/test_cooccurrence_model.py`.
+- `src/models/ensemble_model.py::analyze_ensemble_composition` hardcodeaba
+  `n=10` al listar los modelos individuales para auditoría, ignorando los
+  `parameters` (n) del config, mientras que el ensamble total (`ensemble_top`)
+  sí los respetaba vía `calculate_ensemble_scores` -- el desglose de auditoría
+  podía no corresponder a lo realmente combinado. Ahora lee `model_params` del
+  config con el mismo default (n=20 por modelo) que `calculate_ensemble_scores`.
+  Test de regresión en `tests/test_ensemble_model.py`.
+- `src/probabilistic_filter.py::window_frequencies` no validaba `window<=0`:
+  con `window=0`, `freq.sum()` daba 0 y la división producía `0/0`, dejando
+  `probabilidad_window` en `NaN` silenciosamente (con `RuntimeWarning`) en vez
+  de un error explícito. Ahora rechaza `window<=0` con `ValueError` explícito.
+  Test de regresión en `tests/test_probabilistic_filter.py`.
+- `src/reporting/dashboard.py::Quini6Dashboard.generate_complete_dashboard`
+  aceptaba y documentaba un parámetro `drift_results` que el cuerpo del método
+  nunca leía ni usaba -- ni el único llamador real (`final_runner.py`) se lo
+  pasaba nunca. Mismo patrón de parámetro muerto que `model_contributions`, ya
+  eliminado en la 1.1.0: se quita el parámetro de la firma en vez de dejarlo
+  aceptar y descartar cualquier valor en silencio. Test de regresión en
+  `tests/test_dashboard.py`.
+
 ## [1.2.0] - 2026-08-21
 
 Cierra la mayoría de los pendientes de cobertura de tests dejados abiertos en
