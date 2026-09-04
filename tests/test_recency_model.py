@@ -58,14 +58,25 @@ def test_calculate_recency_scores_decay_factor_zero_collapses_to_binary_scores(s
     assert (scores_for_numbers_absent_before_last_draw == 1.0).all()
 
 
-def test_calculate_recency_scores_decay_factor_one_degenerates_all_scores_to_zero(sample_draws_df):
+def test_calculate_recency_scores_decay_factor_one_still_ranks_by_days_since_last_seen(sample_draws_df):
+    # Corregido (v1.3.0): decay_factor=1.0 es el límite "sin decaimiento" del
+    # docstring (rango válido 0.0-1.0), pero 1.0 ** dias_sin_salir == 1 para
+    # cualquier dias_sin_salir, así que la fórmula exponencial (1 - decay_factor
+    # ** dias_sin_salir) degeneraba a 0 para todos los números en ese límite,
+    # perdiendo toda la señal. Ahora ese caso usa dias_sin_salir directamente
+    # como score crudo (antes de normalizar), preservando el orden de recencia.
     rec_df = calculate_recency_scores(sample_draws_df, decay_factor=1.0)
-    # BUG SOSPECHADO: el docstring documenta decay_factor como válido en el rango
-    # 0.0-1.0, pero en el límite superior 1.0 ** dias_sin_salir == 1 para cualquier
-    # dias_sin_salir, así que recency_score = 1 - 1 = 0 para todos los números y la
-    # guarda "if max_score > 0" evita la normalización, perdiendo toda la señal de
-    # recencia que la función dice aportar.
-    assert (rec_df["recency_score"] == 0.0).all()
+    top_row = rec_df.iloc[0]
+    assert int(top_row["numero"]) == 6
+    assert top_row["recency_score"] == pytest.approx(1.0)
+    assert top_row["dias_sin_salir"] == 36
+
+    scores = rec_df["recency_score"].tolist()
+    assert scores == sorted(scores, reverse=True)
+
+    row_35 = rec_df[rec_df["numero"] == 35].iloc[0]
+    assert row_35["dias_sin_salir"] == 0
+    assert row_35["recency_score"] == pytest.approx(0.0)
 
 
 def test_get_top_recency_numbers_default_n_returns_six_numbers(sample_draws_df):

@@ -60,18 +60,27 @@ def calculate_recency_scores(df: pd.DataFrame, decay_factor: float = 0.95) -> pd
     
     Args:
         df (pd.DataFrame): DataFrame con datos históricos
-        decay_factor (float): Factor de decaimiento (0.0-1.0). 
+        decay_factor (float): Factor de decaimiento (0.0-1.0).
                              Valores más altos dan más peso a números muy antiguos.
-                             
+                             En el límite decay_factor=1.0 (sin decaimiento), se usa
+                             dias_sin_salir directamente como score crudo: la fórmula
+                             exponencial degenera a 0 para todos los números en ese
+                             límite (1.0 ** dias_sin_salir == 1 siempre), perdiendo
+                             toda la señal de recencia (ver CHANGELOG v1.3.0).
+
     Returns:
         pd.DataFrame: DataFrame con columnas ['numero', 'recency_score', 'dias_sin_salir']
     """
     # Calcular última aparición
     last_appearance = calculate_last_appearance(df)
-    
-    # Aplicar función de decaimiento exponencial
-    # score = 1 - (decay_factor ^ dias_sin_salir)
-    last_appearance['recency_score'] = 1 - np.power(decay_factor, last_appearance['dias_sin_salir'])
+
+    if decay_factor >= 1.0:
+        # Sin decaimiento: la señal cruda es directamente los días sin salir.
+        last_appearance['recency_score'] = last_appearance['dias_sin_salir'].astype(float)
+    else:
+        # Aplicar función de decaimiento exponencial
+        # score = 1 - (decay_factor ^ dias_sin_salir)
+        last_appearance['recency_score'] = 1 - np.power(decay_factor, last_appearance['dias_sin_salir'])
     
     # Normalizar scores a rango 0-1
     max_score = last_appearance['recency_score'].max()
