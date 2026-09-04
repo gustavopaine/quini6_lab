@@ -36,13 +36,19 @@ def test_window_frequencies_with_window_larger_than_dataset_uses_whole_history(s
     assert list(window_df["frecuencia_window"]) == list(global_df["frecuencia_global"])
 
 
-def test_window_frequencies_with_zero_window_produces_nan_probabilities(sample_draws_df):
-    window_df = window_frequencies(sample_draws_df, window=0)
-    assert (window_df["frecuencia_window"] == 0).all()
-    # BUG SOSPECHADO: window_frequencies no valida window=0 (ni window<=0 en general);
-    # freq.sum() da 0 y freq.values / freq.sum() produce 0/0, dejando probabilidad_window
-    # en NaN silenciosamente (con RuntimeWarning) en vez de 0 o un error explícito.
-    assert window_df["probabilidad_window"].isna().all()
+def test_window_frequencies_with_zero_window_raises_value_error(sample_draws_df):
+    # Corregido (v1.3.0): window_frequencies no validaba window<=0; con window=0,
+    # freq.sum() daba 0 y freq.values / freq.sum() producía 0/0, dejando
+    # probabilidad_window en NaN silenciosamente (con RuntimeWarning) en vez de un
+    # error explícito. "Los últimos 0 sorteos" no tiene una distribución de
+    # frecuencia con sentido, así que ahora se rechaza explícitamente.
+    with pytest.raises(ValueError, match="window"):
+        window_frequencies(sample_draws_df, window=0)
+
+
+def test_window_frequencies_with_negative_window_raises_value_error(sample_draws_df):
+    with pytest.raises(ValueError, match="window"):
+        window_frequencies(sample_draws_df, window=-5)
 
 
 def test_probabilistic_score_merges_and_sorts_descending(sample_draws_df):

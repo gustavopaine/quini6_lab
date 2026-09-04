@@ -39,7 +39,15 @@ def global_frequencies(df: pd.DataFrame) -> pd.DataFrame:
 def window_frequencies(df: pd.DataFrame, window: int = 50) -> pd.DataFrame:
     """
     Analiza frecuencia y probabilidad en los últimos N sorteos.
+
+    Raises:
+        ValueError: si window <= 0 ("los últimos 0 sorteos" no tiene una
+            distribución de frecuencia con sentido; sin esta validación,
+            freq.sum() da 0 y probabilidad_window queda en NaN silenciosamente).
     """
+    if window <= 0:
+        raise ValueError(f"window debe ser positivo, se recibió window={window}.")
+
     recent = df.tail(window)
 
     numbers = recent[DRAW_COLUMNS].values.flatten()
