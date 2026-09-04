@@ -38,6 +38,23 @@ señal/decisión, advertencia sobre el azar) -- solo ingeniería.
 - **Verificación**: `pytest tests/ -v` -- 197 tests, todos verdes, antes y
   después de cada cambio de esta fase.
 
+### FASE 1 -- CI básico
+
+- **GitHub Actions**: workflow `.github/workflows/tests.yml` con dos jobs
+  en paralelo -- `pytest` (corre la suite completa en push/PR) y `lint`
+  (`ruff check` + `ruff format --check`).
+- **ruff** agregado como herramienta de lint/format (`pyproject.toml`,
+  rule set inicial E/F/W/B, `E501` ignorado a propósito). Pasada de
+  formateo sobre 46 archivos: comillas normalizadas, whitespace e imports
+  sin usar limpiados (213 correcciones mecánicas, sin cambio de
+  comportamiento), y 14 hallazgos de `bugbear` revisados uno por uno y
+  corregidos deliberadamente (`zip(..., strict=True)` donde la igualdad de
+  longitud está garantizada por construcción, `raise ... from e` para
+  preservar tracebacks, variables sin usar).
+- **Verificación**: `pytest tests/ -v` -- 197 tests, todos verdes, antes y
+  después de la pasada de formateo y de cada corrección de bugbear.
+  `ruff check .` y `ruff format --check .` limpios.
+
 ## [1.3.0] - 2026-09-04
 
 Corrige los 7 bugs documentados como "Conocido, no resuelto" en la 1.2.0
