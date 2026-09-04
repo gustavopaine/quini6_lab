@@ -54,7 +54,7 @@ def find_quantum_correlated_numbers(target_numbers, entanglement_data, n=2):
     scores = defaultdict(float)
 
     for target in target_numbers:
-        for num in range(46):
+        for num in range(1, 46):  # 1-45: rango válido de Quini 6, el índice 0 nunca se usa
             if num not in target_numbers:
                 scores[num] += mutual_info[target][num]
 

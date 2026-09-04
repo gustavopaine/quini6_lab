@@ -73,12 +73,13 @@ def test_find_quantum_correlated_numbers_returns_empty_list_for_empty_target(sam
     assert find_quantum_correlated_numbers([], data, n=3) == []
 
 
-def test_find_quantum_correlated_numbers_can_return_number_zero_as_a_tie_filler(sample_draws_df):
+def test_find_quantum_correlated_numbers_never_returns_number_zero_as_a_tie_filler(sample_draws_df):
     data = calculate_statistical_entanglement(sample_draws_df)
     correlated = find_quantum_correlated_numbers([35], data, n=10)
-    # BUG SOSPECHADO: la función itera range(46), un rango que incluye el índice 0,
-    # que nunca es un número válido de Quini 6 (los sorteos usan 1-45). Cuando se
-    # piden más resultados que números realmente correlacionados, 0 entra como
-    # relleno de empate junto con números válidos como si fuera una sugerencia real.
-    assert 0 in correlated
-    assert correlated == [36, 37, 38, 39, 40, 0, 1, 2, 3, 4]
+    # Corregido (v1.3.0): la función iteraba range(46), un rango que incluye el
+    # índice 0, que nunca es un número válido de Quini 6 (los sorteos usan 1-45).
+    # Cuando se pedían más resultados que números realmente correlacionados, 0
+    # entraba como relleno de empate junto con números válidos como si fuera una
+    # sugerencia real. Ahora el candidato itera range(1, 46) y 0 nunca aparece.
+    assert 0 not in correlated
+    assert correlated == [36, 37, 38, 39, 40, 1, 2, 3, 4, 5]
