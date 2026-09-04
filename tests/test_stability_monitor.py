@@ -1,6 +1,4 @@
 import pytest
-import pandas as pd
-from datetime import date, timedelta
 
 from src.analysis.stability_monitor import (
     calculate_windowed_ensembles,
@@ -20,7 +18,9 @@ def test_calculate_windowed_ensembles_returns_one_ensemble_per_window(sample_dra
         assert len(ensemble) <= 10
 
 
-def test_calculate_windowed_ensembles_uses_whole_dataset_when_window_exceeds_length(sample_draws_df):
+def test_calculate_windowed_ensembles_uses_whole_dataset_when_window_exceeds_length(
+    sample_draws_df,
+):
     result = calculate_windowed_ensembles(sample_draws_df, window_sizes=[50])
     expected = get_ensemble_recommendation(sample_draws_df, n=10)
     assert result[50] == expected

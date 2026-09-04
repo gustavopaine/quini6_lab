@@ -1,5 +1,4 @@
 import pandas as pd
-import numpy as np
 from src.data_loader import load_raw_data
 
 # ============================
@@ -80,8 +79,7 @@ def probabilistic_score(
     merged = global_df.merge(window_df, on="numero", how="inner")
 
     merged["score"] = (
-        alpha * merged["probabilidad_window"]
-        + (1 - alpha) * merged["probabilidad_global"]
+        alpha * merged["probabilidad_window"] + (1 - alpha) * merged["probabilidad_global"]
     )
 
     return merged.sort_values("score", ascending=False)

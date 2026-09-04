@@ -68,7 +68,10 @@ def generate_decision_report(
     # ----------------------------
     if has_selection:
         next_section("COMBINACIÓN GENERADA")
-        label = strategy_used or "optimizador de combinación (no el ensamble multi-modelo de ensemble_model.py)"
+        label = (
+            strategy_used
+            or "optimizador de combinación (no el ensamble multi-modelo de ensemble_model.py)"
+        )
         top_numbers = ensemble_df["numero"].head(6).tolist()
         lines.append(f"Números generados por: {label}")
         lines.append(", ".join(map(str, top_numbers)) + "\n")
@@ -81,9 +84,7 @@ def generate_decision_report(
         for modalidad, stats in dataset_diagnostics_by_modalidad.items():
             lines.append(f"🔹 {modalidad.title()}")
             lines.append(f"  🔺 Más salidores: {', '.join(map(str, stats['top']))}")
-            lines.append(
-                f"  🔻 Menos salidores: {', '.join(map(str, stats['bottom']))}"
-            )
+            lines.append(f"  🔻 Menos salidores: {', '.join(map(str, stats['bottom']))}")
         lines.append("")
 
     # ----------------------------
@@ -94,10 +95,7 @@ def generate_decision_report(
     lines.append(f"Explicación: {exploration_result.get('explanation')}")
 
     if has_selection:
-        lines.append(
-            "Selección aplicada: "
-            + ", ".join(map(str, exploration_result["selection"]))
-        )
+        lines.append("Selección aplicada: " + ", ".join(map(str, exploration_result["selection"])))
 
     lines.append("")
 

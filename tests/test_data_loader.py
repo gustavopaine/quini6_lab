@@ -20,8 +20,7 @@ def test_load_raw_data_parses_numbers_as_int(raw_csv_path):
     # esperado, no un error: se acepta cualquier tipo entero (Python o
     # numpy), lo importante es que el valor sea numéricamente correcto.
     assert all(
-        isinstance(first_row[c], (int, np.integer))
-        for c in ["n1", "n2", "n3", "n4", "n5", "n6"]
+        isinstance(first_row[c], (int, np.integer)) for c in ["n1", "n2", "n3", "n4", "n5", "n6"]
     )
 
 

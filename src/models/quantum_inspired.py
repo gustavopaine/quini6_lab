@@ -39,9 +39,7 @@ class QuantumInspiredOptimizer:
 
         counter = Counter(all_numbers)
         max_freq = max(counter.values()) if counter else 1
-        frequency_amplitude = np.array(
-            [counter.get(i, 0) / max_freq for i in self.numbers]
-        )
+        frequency_amplitude = np.array([counter.get(i, 0) / max_freq for i in self.numbers])
 
         last_appearance = {}
         for idx, row in self.df.iterrows():
@@ -65,11 +63,9 @@ class QuantumInspiredOptimizer:
         entanglement = np.zeros((46, 46))
 
         for _, row in self.df.iterrows():
-            numbers = [int(row[f"n{i+1}"]) for i in range(6)]
+            numbers = [int(row[f"n{i + 1}"]) for i in range(6)]
             for i, j in combinations(numbers, 2):
-                entanglement[i][j] += (
-                    self.amplitude_matrix[i] * self.amplitude_matrix[j]
-                )
+                entanglement[i][j] += self.amplitude_matrix[i] * self.amplitude_matrix[j]
                 entanglement[j][i] = entanglement[i][j]
 
         max_val = np.max(entanglement)

@@ -15,9 +15,11 @@ sys.path.insert(0, str(PROJECT_ROOT))
 # ─────────────────────────────────────────────
 # 2. Imports críticos
 # ─────────────────────────────────────────────
-from src.data_loader import load_raw_data
-from src.predictive_analysis import train_models, predict_next_draw
-from src.probabilistic_filter import compute_probabilistic_scores
+# noqa: E402 -- deben ir después del sys.path.insert de arriba, que agrega
+# PROJECT_ROOT al path antes de que estos imports puedan resolver "src.*"
+from src.data_loader import load_raw_data  # noqa: E402
+from src.predictive_analysis import train_models, predict_next_draw  # noqa: E402
+from src.probabilistic_filter import compute_probabilistic_scores  # noqa: E402
 
 
 # ─────────────────────────────────────────────

@@ -19,7 +19,7 @@ def calculate_statistical_entanglement(df):
     marginal = np.zeros(46)
 
     for _, row in df.iterrows():
-        numbers = [int(row[f"n{i+1}"]) for i in range(6)]
+        numbers = [int(row[f"n{i + 1}"]) for i in range(6)]
         for num in numbers:
             marginal[num] += 1
         for i in range(len(numbers)):

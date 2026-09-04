@@ -98,11 +98,7 @@ def evaluate_decision_validity(stability):
     # ----------------------------
     # WEAK_VALID (OPCIÓN B)
     # ----------------------------
-    if (
-        persistence >= MIN_PERSISTENCE
-        and robustness >= MIN_ROBUSTNESS
-        and entropy >= MIN_ENTROPY
-    ):
+    if persistence >= MIN_PERSISTENCE and robustness >= MIN_ROBUSTNESS and entropy >= MIN_ENTROPY:
         return {
             "status": "WEAK_VALID",
             "reason": "Alta estabilidad interna sin convergencia completa entre ventanas",

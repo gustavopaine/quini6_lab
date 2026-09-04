@@ -52,7 +52,8 @@ class DecisionMemory:
                 "Memoria doctrinaria '%s' tiene JSON corrupto (%s). Se respalda "
                 "el archivo original antes de continuar con una memoria vacía "
                 "-- el historial NO se pierde, queda en el respaldo.",
-                self.memory_path, e,
+                self.memory_path,
+                e,
             )
             self._backup_corrupt_memory_file()
             return []
@@ -63,7 +64,8 @@ class DecisionMemory:
                 "de decisiones); encontrado %s. Se respalda el archivo "
                 "original antes de continuar con una memoria vacía -- el "
                 "contenido NO se pierde, queda en el respaldo.",
-                self.memory_path, type(data).__name__,
+                self.memory_path,
+                type(data).__name__,
             )
             self._backup_corrupt_memory_file()
             return []
@@ -89,7 +91,8 @@ class DecisionMemory:
             logger.error(
                 "No se pudo respaldar el archivo corrupto '%s' (%s) -- se "
                 "sobreescribirá sin respaldo en la próxima record_decision().",
-                self.memory_path, e,
+                self.memory_path,
+                e,
             )
 
     def _save_memory(self, memory):
@@ -128,8 +131,12 @@ class DecisionMemory:
                 "entropy": stability_metrics.get("entropy"),
                 "robustness": stability_metrics.get("robustness"),
                 "window_overlap_min": (
-                    min(item["overlap_with_base"] for item in stability_metrics.get("window_sensitivity", []))
-                    if isinstance(stability_metrics.get("window_sensitivity"), list) and stability_metrics.get("window_sensitivity")
+                    min(
+                        item["overlap_with_base"]
+                        for item in stability_metrics.get("window_sensitivity", [])
+                    )
+                    if isinstance(stability_metrics.get("window_sensitivity"), list)
+                    and stability_metrics.get("window_sensitivity")
                     else None
                 ),
             },

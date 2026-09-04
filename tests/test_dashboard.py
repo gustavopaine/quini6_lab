@@ -1,4 +1,5 @@
 import matplotlib
+
 matplotlib.use("Agg")
 
 import os
@@ -114,7 +115,9 @@ def test_plot_modalidad_comparison_handles_missing_modalidad_keys_without_raisin
     assert os.path.exists(result)
 
 
-def test_plot_modalidad_comparison_handles_a_modalidad_with_empty_top_list_without_raising(tmp_path):
+def test_plot_modalidad_comparison_handles_a_modalidad_with_empty_top_list_without_raising(
+    tmp_path,
+):
     dashboard = Quini6Dashboard(output_dir=str(tmp_path))
     diag_modalidad = {**SAMPLE_DIAG_MODALIDAD, "Tradicional": {"top": []}}
 
@@ -123,7 +126,9 @@ def test_plot_modalidad_comparison_handles_a_modalidad_with_empty_top_list_witho
     assert os.path.exists(result)
 
 
-def test_generate_complete_dashboard_calls_through_to_ensemble_frequency_and_modalidad(tmp_path, sample_draws_df):
+def test_generate_complete_dashboard_calls_through_to_ensemble_frequency_and_modalidad(
+    tmp_path, sample_draws_df
+):
     dashboard = Quini6Dashboard(output_dir=str(tmp_path))
     ensemble_numbers = [5, 12, 23, 34, 41, 45]
     diag_modalidad = SAMPLE_DIAG_MODALIDAD
@@ -139,11 +144,15 @@ def test_generate_complete_dashboard_calls_through_to_ensemble_frequency_and_mod
         assert os.path.exists(path)
 
 
-def test_generate_complete_dashboard_includes_stability_when_windowed_ensembles_present(tmp_path, sample_draws_df):
+def test_generate_complete_dashboard_includes_stability_when_windowed_ensembles_present(
+    tmp_path, sample_draws_df
+):
     dashboard = Quini6Dashboard(output_dir=str(tmp_path))
     ensemble_numbers = [5, 12, 23, 34, 41, 45]
     diag_modalidad = SAMPLE_DIAG_MODALIDAD
-    stability_results = {"windowed_ensembles": {5: [1, 2, 3, 4, 5], 10: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}}
+    stability_results = {
+        "windowed_ensembles": {5: [1, 2, 3, 4, 5], 10: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+    }
 
     result = dashboard.generate_complete_dashboard(
         df_tradicional=sample_draws_df,
@@ -156,7 +165,9 @@ def test_generate_complete_dashboard_includes_stability_when_windowed_ensembles_
     assert os.path.exists(result["stability"])
 
 
-def test_generate_complete_dashboard_no_longer_accepts_the_dead_drift_results_parameter(tmp_path, sample_draws_df):
+def test_generate_complete_dashboard_no_longer_accepts_the_dead_drift_results_parameter(
+    tmp_path, sample_draws_df
+):
     dashboard = Quini6Dashboard(output_dir=str(tmp_path))
     ensemble_numbers = [5, 12, 23, 34, 41, 45]
     diag_modalidad = SAMPLE_DIAG_MODALIDAD

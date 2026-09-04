@@ -18,7 +18,6 @@ Código de salida:
 """
 
 import argparse
-import logging
 import sys
 
 from src.logging_config import setup_logging
@@ -34,7 +33,9 @@ except ImportError as e:
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Actualiza el histórico de Quini 6 con el/los último(s) sorteo(s)")
+    parser = argparse.ArgumentParser(
+        description="Actualiza el histórico de Quini 6 con el/los último(s) sorteo(s)"
+    )
     parser.add_argument(
         "--csv",
         type=str,

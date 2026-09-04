@@ -50,9 +50,7 @@ def optimize_tradicional_hybrid(df_tradicional, n=6):
         )
         refined_combination.extend(correlated)
     else:
-        correlated = find_quantum_correlated_numbers(
-            strong_numbers, entanglement_data, n=2
-        )
+        correlated = find_quantum_correlated_numbers(strong_numbers, entanglement_data, n=2)
         refined_combination.extend(correlated[:2])
 
     # dict.fromkeys() en vez de set(): deduplica preservando el orden de

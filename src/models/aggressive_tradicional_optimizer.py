@@ -77,7 +77,7 @@ def optimize_tradicional_aggressive(df_tradicional, n=6):
     # 4. Análisis de CO-OCURRENCIA AGRESIVO
     cooccur_matrix = np.zeros((46, 46))
     for _, row in df_tradicional.iterrows():
-        numbers = [int(row[f"n{i+1}"]) for i in range(6)]
+        numbers = [int(row[f"n{i + 1}"]) for i in range(6)]
         for i, j in combinations(numbers, 2):
             cooccur_matrix[i][j] += 1
             cooccur_matrix[j][i] += 1

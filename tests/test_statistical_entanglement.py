@@ -26,7 +26,9 @@ def test_calculate_statistical_entanglement_cooccurrence_diagonal_is_always_zero
     assert np.all(np.diag(data["cooccurrence"]) == 0)
 
 
-def test_calculate_statistical_entanglement_cooccurrence_total_matches_pairs_per_draw(sample_draws_df):
+def test_calculate_statistical_entanglement_cooccurrence_total_matches_pairs_per_draw(
+    sample_draws_df,
+):
     data = calculate_statistical_entanglement(sample_draws_df)
     pairs_per_draw = 6 * 5 // 2
     assert data["cooccurrence"].sum() == 2 * len(sample_draws_df) * pairs_per_draw
@@ -43,19 +45,25 @@ def test_calculate_statistical_entanglement_mutual_information_is_symmetric(samp
     assert np.allclose(mi, mi.T)
 
 
-def test_calculate_statistical_entanglement_is_zero_for_numbers_that_never_co_occurred(sample_draws_df):
+def test_calculate_statistical_entanglement_is_zero_for_numbers_that_never_co_occurred(
+    sample_draws_df,
+):
     data = calculate_statistical_entanglement(sample_draws_df)
     assert data["cooccurrence"][1][35] == 0.0
     assert data["mutual_information"][1][35] == 0.0
 
 
-def test_calculate_statistical_entanglement_is_positive_for_numbers_drawn_together_often(sample_draws_df):
+def test_calculate_statistical_entanglement_is_positive_for_numbers_drawn_together_often(
+    sample_draws_df,
+):
     data = calculate_statistical_entanglement(sample_draws_df)
     assert data["cooccurrence"][1][2] == 6.0
     assert data["mutual_information"][1][2] > 0.0
 
 
-def test_find_quantum_correlated_numbers_returns_numbers_that_co_occurred_with_target(sample_draws_df):
+def test_find_quantum_correlated_numbers_returns_numbers_that_co_occurred_with_target(
+    sample_draws_df,
+):
     data = calculate_statistical_entanglement(sample_draws_df)
     correlated = find_quantum_correlated_numbers([1, 2, 3], data, n=3)
     assert correlated == [4, 5, 6]

@@ -50,8 +50,7 @@ DOCTRINE = {
         "allowed_actions": ["ABSTAIN"],
         "forbidden_actions": ["ACT", "EXPLORE"],
         "description": (
-            "Criterio inestable o inconsistente. "
-            "La abstención es la única acción racional."
+            "Criterio inestable o inconsistente. La abstención es la única acción racional."
         ),
     },
 }

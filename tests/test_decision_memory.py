@@ -186,7 +186,9 @@ def test_record_decision_backs_up_and_warns_when_existing_file_is_malformed_json
     assert any("corrupto" in record.message for record in caplog.records)
 
 
-def test_record_decision_backs_up_and_warns_when_existing_file_is_a_json_object_not_a_list(tmp_path, caplog):
+def test_record_decision_backs_up_and_warns_when_existing_file_is_a_json_object_not_a_list(
+    tmp_path, caplog
+):
     memory_path = tmp_path / "memory.json"
     original_content = json.dumps({"criterion_state": "VALID"})
     memory_path.write_text(original_content, encoding="utf-8")

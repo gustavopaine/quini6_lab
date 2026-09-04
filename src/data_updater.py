@@ -133,8 +133,7 @@ def _robots_allow(url: str) -> bool:
 def _fetch_html(url: str, max_retries: int = 2) -> str:
     if not _robots_allow(url):
         raise DataUpdateError(
-            f"robots.txt de {url} no permite el acceso automatizado. "
-            f"No se realiza la solicitud."
+            f"robots.txt de {url} no permite el acceso automatizado. No se realiza la solicitud."
         )
 
     headers = {"User-Agent": USER_AGENT}
@@ -148,7 +147,7 @@ def _fetch_html(url: str, max_retries: int = 2) -> str:
             last_error = e
             logger.warning("Intento %d/%d falló para %s: %s", attempt, max_retries + 1, url, e)
             if attempt <= max_retries:
-                time.sleep(2 ** attempt)  # backoff exponencial simple
+                time.sleep(2**attempt)  # backoff exponencial simple
 
     raise DataUpdateError(f"No se pudo obtener {url} tras {max_retries + 1} intentos: {last_error}")
 
@@ -185,7 +184,7 @@ def parse_draw_page(html: str) -> DrawRecord:
     try:
         fecha = date(anio, mes, dia)
     except ValueError as e:
-        raise DataUpdateError(f"Fecha inválida en el encabezado: {dia}/{mes}/{anio} ({e})")
+        raise DataUpdateError(f"Fecha inválida en el encabezado: {dia}/{mes}/{anio} ({e})") from e
 
     tables = soup.find_all("table")
     numeros_por_modalidad = {}
@@ -216,9 +215,7 @@ def parse_draw_page(html: str) -> DrawRecord:
 
     faltantes = set(MODALITY_LABELS.values()) - set(numeros_por_modalidad.keys())
     if faltantes:
-        raise DataUpdateError(
-            f"No se pudieron extraer todas las modalidades. Faltan: {faltantes}"
-        )
+        raise DataUpdateError(f"No se pudieron extraer todas las modalidades. Faltan: {faltantes}")
 
     return DrawRecord(sorteo_numero=sorteo_numero, fecha=fecha, numeros=numeros_por_modalidad)
 
@@ -234,7 +231,9 @@ def parse_sorteo_list(html: str) -> list:
 
     for link in soup.find_all("a", href=True):
         text = link.get_text(strip=True)
-        match = re.match(r"SORTEO\s*NRO\.?\s*(\d+)\s*del:?\s*(\d{1,2})/(\d{1,2})/(\d{4})", text, re.IGNORECASE)
+        match = re.match(
+            r"SORTEO\s*NRO\.?\s*(\d+)\s*del:?\s*(\d{1,2})/(\d{1,2})/(\d{4})", text, re.IGNORECASE
+        )
         if not match:
             continue
         sorteo_numero = int(match.group(1))
@@ -369,7 +368,8 @@ def update_dataset(
         logger.warning(
             "Hay %d sorteos nuevos, se procesan solo los primeros %d "
             "(subí max_new_draws o corré de nuevo para completar).",
-            len(pending), max_new_draws,
+            len(pending),
+            max_new_draws,
         )
         pending = pending[:max_new_draws]
 
@@ -381,16 +381,18 @@ def update_dataset(
             record = parse_draw_page(html)
             _validate_draw_record(record)
             new_rows.append(_record_to_csv_row(record))
-            logger.info("Sorteo %s (%s) agregado correctamente.", record.sorteo_numero, record.fecha)
+            logger.info(
+                "Sorteo %s (%s) agregado correctamente.", record.sorteo_numero, record.fecha
+            )
         except DataUpdateError as e:
-            logger.error("No se pudo procesar el sorteo %s (%s): %s", sorteo_numero, fecha_sorteo, e)
+            logger.error(
+                "No se pudo procesar el sorteo %s (%s): %s", sorteo_numero, fecha_sorteo, e
+            )
             errors.append({"sorteo": sorteo_numero, "fecha": str(fecha_sorteo), "error": str(e)})
         time.sleep(RATE_LIMIT_SECONDS)
 
     if not new_rows:
-        raise DataUpdateError(
-            f"No se pudo agregar ningún sorteo nuevo. Errores: {errors}"
-        )
+        raise DataUpdateError(f"No se pudo agregar ningún sorteo nuevo. Errores: {errors}")
 
     rows_before = len(existing_df)
     unique_dates_before = existing_df["fecha"].nunique() if "fecha" in existing_df.columns else 0
@@ -398,8 +400,12 @@ def update_dataset(
 
     updated_df = pd.concat([existing_df, pd.DataFrame(new_rows)], ignore_index=True)
     updated_df = updated_df.drop_duplicates(subset=["fecha"], keep="first")
-    updated_df["_fecha_dt"] = pd.to_datetime(updated_df["fecha"], format="%Y-%m-%d", errors="coerce")
-    updated_df = updated_df.sort_values("_fecha_dt").drop(columns=["_fecha_dt"]).reset_index(drop=True)
+    updated_df["_fecha_dt"] = pd.to_datetime(
+        updated_df["fecha"], format="%Y-%m-%d", errors="coerce"
+    )
+    updated_df = (
+        updated_df.sort_values("_fecha_dt").drop(columns=["_fecha_dt"]).reset_index(drop=True)
+    )
     updated_df = updated_df[CSV_COLUMNS]
 
     rows_after = len(updated_df)
@@ -425,7 +431,9 @@ def update_dataset(
         logger.warning(
             "El CSV existente tenía %d fila(s) con fecha duplicada (de %d "
             "totales, %d fechas únicas). Se eliminarán al guardar.",
-            duplicated_rows_in_existing, rows_before, unique_dates_before,
+            duplicated_rows_in_existing,
+            rows_before,
+            unique_dates_before,
         )
 
     # Backup con timestamp ANTES de sobrescribir, siempre, sin excepción.
@@ -438,7 +446,7 @@ def update_dataset(
         raise DataUpdateError(
             f"No se pudo crear el backup en {backup_path} ({e}). "
             f"No se modificó el CSV original por seguridad."
-        )
+        ) from e
 
     updated_df.to_csv(csv_path, index=False)
 
@@ -446,8 +454,12 @@ def update_dataset(
     logger.info(
         "Dataset actualizado: %d fila(s) -> %d fila(s) (%d sorteo(s) nuevo(s), "
         "%d duplicado(s) eliminado(s)). Última fecha: %s. Backup: %s",
-        rows_before, rows_after, len(new_rows), duplicated_rows_in_existing,
-        new_last_date, backup_path,
+        rows_before,
+        rows_after,
+        len(new_rows),
+        duplicated_rows_in_existing,
+        new_last_date,
+        backup_path,
     )
 
     return {

@@ -39,9 +39,11 @@ def compute_frequency_table(df: pd.DataFrame) -> pd.DataFrame:
     for col in NUMBER_COLUMNS:
         counter.update(df[col].tolist())
 
-    freq_df = pd.DataFrame(
-        {"numero": list(counter.keys()), "frecuencia": list(counter.values())}
-    ).sort_values("numero").reset_index(drop=True)
+    freq_df = (
+        pd.DataFrame({"numero": list(counter.keys()), "frecuencia": list(counter.values())})
+        .sort_values("numero")
+        .reset_index(drop=True)
+    )
     return freq_df
 
 
@@ -94,9 +96,9 @@ def wilson_confidence_interval(successes: int, n: int, confidence: float = 0.95)
 
     z = norm.ppf(1 - (1 - confidence) / 2)
     p_hat = successes / n
-    denominator = 1 + z ** 2 / n
-    center = (p_hat + z ** 2 / (2 * n)) / denominator
-    margin = (z * np.sqrt((p_hat * (1 - p_hat) / n) + (z ** 2 / (4 * n ** 2)))) / denominator
+    denominator = 1 + z**2 / n
+    center = (p_hat + z**2 / (2 * n)) / denominator
+    margin = (z * np.sqrt((p_hat * (1 - p_hat) / n) + (z**2 / (4 * n**2)))) / denominator
     return (max(0.0, center - margin), min(1.0, center + margin))
 
 
@@ -125,7 +127,11 @@ def frequency_confidence_intervals(df: pd.DataFrame, confidence: float = 0.95) -
             }
         )
 
-    result = pd.DataFrame(rows).sort_values("proporcion_observada", ascending=False).reset_index(drop=True)
+    result = (
+        pd.DataFrame(rows)
+        .sort_values("proporcion_observada", ascending=False)
+        .reset_index(drop=True)
+    )
     return result
 
 
@@ -172,10 +178,14 @@ def build_diagnostics_report(df: pd.DataFrame) -> str:
     lines.append("📐 DIAGNÓSTICO ESTADÍSTICO RIGUROSO DEL DATASET")
     lines.append("=" * 72)
     lines.append(f"Sorteos analizados: {chi2['n_draws']}")
-    lines.append(f"Frecuencia esperada por número (bajo uniformidad): {chi2['expected_frequency_per_number']:.2f}")
+    lines.append(
+        f"Frecuencia esperada por número (bajo uniformidad): {chi2['expected_frequency_per_number']:.2f}"
+    )
     lines.append(f"Estadístico chi-cuadrado: {chi2['chi2_statistic']:.3f}")
     lines.append(f"p-valor: {chi2['p_value']:.4f}")
-    lines.append(f"¿Compatible con sorteo uniforme?: {'Sí' if chi2['compatible_with_uniform_draw'] else 'No'}")
+    lines.append(
+        f"¿Compatible con sorteo uniforme?: {'Sí' if chi2['compatible_with_uniform_draw'] else 'No'}"
+    )
     lines.append(f"Interpretación: {chi2['interpretation']}")
     lines.append("")
     lines.append(f"Intervalos de confianza (top vs resto): {warning}")

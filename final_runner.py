@@ -65,14 +65,13 @@ def load_system_config(config_path: str = "config/system_config.yaml") -> dict:
             raise ValueError("El archivo de configuración está vacío o mal formado")
         return config
     except FileNotFoundError:
-        logger.warning(
-            "No se encontró '%s'. Usando configuración por defecto.", config_path
-        )
+        logger.warning("No se encontró '%s'. Usando configuración por defecto.", config_path)
         return DEFAULT_CONFIG
     except (yaml.YAMLError, ValueError) as e:
         logger.warning(
             "Error al parsear '%s' (%s). Usando configuración por defecto.",
-            config_path, e,
+            config_path,
+            e,
         )
         return DEFAULT_CONFIG
 
@@ -109,12 +108,8 @@ def diagnosticar_por_modalidad(df):
 
             if numeros:
                 counter = Counter(numeros)
-                freq_df = pd.DataFrame(
-                    counter.items(), columns=["numero", "frecuencia"]
-                )
-                freq_df = freq_df.sort_values(
-                    "frecuencia", ascending=False
-                ).reset_index(drop=True)
+                freq_df = pd.DataFrame(counter.items(), columns=["numero", "frecuencia"])
+                freq_df = freq_df.sort_values("frecuencia", ascending=False).reset_index(drop=True)
                 # 👇 AHORA 6 NÚMEROS EN LUGAR DE 5
                 top = freq_df.head(6)["numero"].tolist()
                 bottom = freq_df.tail(6).sort_values("frecuencia")["numero"].tolist()
@@ -177,10 +172,14 @@ def main():
                     print("ℹ️  El dataset ya estaba al día.")
             except DataUpdateError as e:
                 logger.warning("No se pudo actualizar el dataset: %s", e)
-                print(f"⚠️  No se pudo actualizar el dataset ({e}). Se continúa con los datos existentes.")
+                print(
+                    f"⚠️  No se pudo actualizar el dataset ({e}). Se continúa con los datos existentes."
+                )
             except Exception as e:
                 logger.warning("Error inesperado actualizando el dataset: %s", e, exc_info=True)
-                print(f"⚠️  Error inesperado al actualizar ({e}). Se continúa con los datos existentes.")
+                print(
+                    f"⚠️  Error inesperado al actualizar ({e}). Se continúa con los datos existentes."
+                )
 
     # --------------------------------------------------
     # 1. DIAGNÓSTICO HISTÓRICO POR MODALIDAD
@@ -326,7 +325,9 @@ def main():
     except Exception as e:
         logger.error("Fallo inesperado en el pipeline de decisión: %s", e, exc_info=True)
         print(f"\n\u274c Ocurri\u00f3 un error inesperado durante el an\u00e1lisis: {e}")
-        print("\ud83d\udee1\ufe0f  Pol\u00edtica FAILSAFE aplicada: ABSTENCI\u00d3N. No se emite ninguna selecci\u00f3n de n\u00fameros.")
+        print(
+            "\ud83d\udee1\ufe0f  Pol\u00edtica FAILSAFE aplicada: ABSTENCI\u00d3N. No se emite ninguna selecci\u00f3n de n\u00fameros."
+        )
         print("    Revis\u00e1 output/quini6_lab.log para el detalle t\u00e9cnico del error.")
         sys.exit(1)
 
@@ -365,9 +366,7 @@ def main():
 
         # Realizar comparación
         comparison = compare_sets_with_draw(sets_to_check, draw_results)
-        report_audit = generate_detailed_audit_report(
-            comparison, draw_date, draw_results
-        )
+        report_audit = generate_detailed_audit_report(comparison, draw_date, draw_results)
 
         print("\n" + report_audit)
 
@@ -385,7 +384,7 @@ def main():
     if dashboard_input == "s":
         try:
             dashboard = Quini6Dashboard()
-            dashboard_files = dashboard.generate_complete_dashboard(
+            dashboard.generate_complete_dashboard(
                 df_tradicional=df_tradicional,
                 ensemble_numbers=ensemble_numbers,
                 diag_modalidad=diag_modalidad,

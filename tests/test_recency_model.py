@@ -51,14 +51,20 @@ def test_calculate_recency_scores_decay_factor_zero_collapses_to_binary_scores(s
     scores = set(rec_df["recency_score"].unique().tolist())
     assert scores == {0.0, 1.0}
 
-    scores_for_numbers_absent_since_last_draw = rec_df[rec_df["dias_sin_salir"] == 0]["recency_score"]
+    scores_for_numbers_absent_since_last_draw = rec_df[rec_df["dias_sin_salir"] == 0][
+        "recency_score"
+    ]
     assert (scores_for_numbers_absent_since_last_draw == 0.0).all()
 
-    scores_for_numbers_absent_before_last_draw = rec_df[rec_df["dias_sin_salir"] > 0]["recency_score"]
+    scores_for_numbers_absent_before_last_draw = rec_df[rec_df["dias_sin_salir"] > 0][
+        "recency_score"
+    ]
     assert (scores_for_numbers_absent_before_last_draw == 1.0).all()
 
 
-def test_calculate_recency_scores_decay_factor_one_still_ranks_by_days_since_last_seen(sample_draws_df):
+def test_calculate_recency_scores_decay_factor_one_still_ranks_by_days_since_last_seen(
+    sample_draws_df,
+):
     # Corregido (v1.3.0): decay_factor=1.0 es el límite "sin decaimiento" del
     # docstring (rango válido 0.0-1.0), pero 1.0 ** dias_sin_salir == 1 para
     # cualquier dias_sin_salir, así que la fórmula exponencial (1 - decay_factor

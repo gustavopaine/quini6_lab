@@ -65,14 +65,19 @@ def main():
         logger.error(
             "El dataset tiene %d sorteos; se necesitan más de %d para "
             "correr el backtest con --min-history=%d. Probá con un valor menor.",
-            len(df), args.min_history, args.min_history,
+            len(df),
+            args.min_history,
+            args.min_history,
         )
         sys.exit(1)
 
     strategies = default_strategies()
 
-    logger.info("Corriendo backtest walk-forward sobre %d sorteos (min_history=%d)...",
-                len(df), args.min_history)
+    logger.info(
+        "Corriendo backtest walk-forward sobre %d sorteos (min_history=%d)...",
+        len(df),
+        args.min_history,
+    )
 
     comparison_df = run_full_comparison(df, strategies, min_history=args.min_history)
     backtest_report = format_comparison_report(comparison_df)

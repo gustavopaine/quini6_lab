@@ -11,8 +11,15 @@ def _ensemble_df(numbers):
 def test_report_includes_criterion_status_and_reason():
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
-        decision_validity={"status": "VALID", "reason": "Criterio estable, robusto y consistente entre escalas"},
-        exploration_result={"action": "ACT", "explanation": "Se permite acción plena.", "selection": [1, 2, 3, 4, 5, 6]},
+        decision_validity={
+            "status": "VALID",
+            "reason": "Criterio estable, robusto y consistente entre escalas",
+        },
+        exploration_result={
+            "action": "ACT",
+            "explanation": "Se permite acción plena.",
+            "selection": [1, 2, 3, 4, 5, 6],
+        },
         stability_metrics=_stability_metrics(),
     )
     assert "Estado: VALID" in report
@@ -23,7 +30,11 @@ def test_report_includes_stability_metrics_values():
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
         decision_validity={"status": "WEAK_VALID", "reason": "..."},
-        exploration_result={"action": "EXPLORE", "explanation": "...", "selection": [1, 2, 3, 4, 5, 6]},
+        exploration_result={
+            "action": "EXPLORE",
+            "explanation": "...",
+            "selection": [1, 2, 3, 4, 5, 6],
+        },
         stability_metrics=_stability_metrics(persistence=0.91, robustness=0.83, entropy=3.6),
     )
     assert "persistence_mean: 0.91" in report
@@ -35,7 +46,11 @@ def test_report_lists_only_the_first_six_ensemble_numbers():
     report = generate_decision_report(
         ensemble_df=_ensemble_df([10, 20, 30, 40, 50, 60, 70, 80]),
         decision_validity={"status": "VALID", "reason": "..."},
-        exploration_result={"action": "ACT", "explanation": "...", "selection": [10, 20, 30, 40, 50, 60]},
+        exploration_result={
+            "action": "ACT",
+            "explanation": "...",
+            "selection": [10, 20, 30, 40, 50, 60],
+        },
         stability_metrics=_stability_metrics(),
     )
     assert "10, 20, 30, 40, 50, 60" in report
@@ -47,7 +62,11 @@ def test_report_includes_policy_action_and_explanation():
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
         decision_validity={"status": "INVALID", "reason": "..."},
-        exploration_result={"action": "ABSTAIN", "explanation": "Baja confianza incluso en modo agresivo.", "selection": None},
+        exploration_result={
+            "action": "ABSTAIN",
+            "explanation": "Baja confianza incluso en modo agresivo.",
+            "selection": None,
+        },
         stability_metrics=_stability_metrics(),
     )
     assert "Acción: ABSTAIN" in report
@@ -58,7 +77,11 @@ def test_report_includes_selection_line_and_states_play_emitted_when_selection_p
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
         decision_validity={"status": "WEAK_VALID", "reason": "..."},
-        exploration_result={"action": "EXPLORE", "explanation": "...", "selection": [1, 2, 3, 4, 5, 6]},
+        exploration_result={
+            "action": "EXPLORE",
+            "explanation": "...",
+            "selection": [1, 2, 3, 4, 5, 6],
+        },
         stability_metrics=_stability_metrics(),
     )
     assert "Selección aplicada: 1, 2, 3, 4, 5, 6" in report
@@ -155,7 +178,11 @@ def test_report_combination_section_labels_the_primary_strategy_when_provided():
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
         decision_validity={"status": "VALID", "reason": "..."},
-        exploration_result={"action": "EXPLOIT_AGGRESSIVE", "explanation": "...", "selection": [1, 2, 3, 4, 5, 6]},
+        exploration_result={
+            "action": "EXPLOIT_AGGRESSIVE",
+            "explanation": "...",
+            "selection": [1, 2, 3, 4, 5, 6],
+        },
         stability_metrics=_stability_metrics(),
         strategy_used="aggressive_tradicional_optimizer",
     )
@@ -167,7 +194,11 @@ def test_report_combination_section_labels_the_fallback_strategy_when_provided()
     report = generate_decision_report(
         ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
         decision_validity={"status": "WEAK_VALID", "reason": "..."},
-        exploration_result={"action": "EXPLORE_AGGRESSIVE", "explanation": "...", "selection": [1, 2, 3, 4, 5, 6]},
+        exploration_result={
+            "action": "EXPLORE_AGGRESSIVE",
+            "explanation": "...",
+            "selection": [1, 2, 3, 4, 5, 6],
+        },
         stability_metrics=_stability_metrics(),
         strategy_used="tradicional_optimizer (cuántico-híbrido, fallback)",
     )
@@ -200,7 +231,11 @@ def test_report_always_includes_the_no_prediction_disclaimer():
         report = generate_decision_report(
             ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
             decision_validity={"status": "VALID", "reason": "..."},
-            exploration_result={"action": "ACT", "explanation": "...", "selection": [1, 2, 3, 4, 5, 6]},
+            exploration_result={
+                "action": "ACT",
+                "explanation": "...",
+                "selection": [1, 2, 3, 4, 5, 6],
+            },
             stability_metrics=_stability_metrics(),
             dataset_diagnostics_by_modalidad=diagnostics,
         )

@@ -28,9 +28,7 @@ def test_main_completes_and_prints_success_markers_with_fake_data_loader(
     assert "🎯 Verificación COMPLETA" in captured.out
 
 
-def test_main_prints_ml_prediction_with_all_six_number_slots(
-    monkeypatch, capsys, sample_draws_df
-):
+def test_main_prints_ml_prediction_with_all_six_number_slots(monkeypatch, capsys, sample_draws_df):
     def fake_load_raw_data(path, modalidad):
         return sample_draws_df
 

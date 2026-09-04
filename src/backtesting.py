@@ -28,7 +28,6 @@ ADVERTENCIA DOCTRINARIA:
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -330,7 +329,9 @@ def format_comparison_report(comparison_df: pd.DataFrame) -> str:
         lines.append(f"🔹 Estrategia: {row['estrategia']}")
         lines.append(f"   Sorteos evaluados:            {row['sorteos_evaluados']}")
         lines.append(f"   Aciertos promedio observado:  {row['aciertos_promedio']:.3f}")
-        lines.append(f"   Aciertos promedio esperado:   {row['aciertos_promedio_esperado_azar']:.3f}")
+        lines.append(
+            f"   Aciertos promedio esperado:   {row['aciertos_promedio_esperado_azar']:.3f}"
+        )
         lines.append(f"   Diferencia vs azar:           {row['diferencia_vs_azar']:+.3f}")
         lines.append(f"   p-valor (¿supera al azar?):   {row['p_valor']:.4f}")
         lines.append(f"   Umbral Bonferroni (α ajustado): {row['alpha_bonferroni']:.4f}")

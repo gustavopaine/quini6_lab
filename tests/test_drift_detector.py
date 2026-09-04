@@ -25,19 +25,25 @@ def test_calculate_distribution_stats_covers_all_46_numbers_and_matches_draw_cou
     assert result["total_draws"] == len(sample_draws_df)
 
 
-def test_calculate_distribution_stats_constant_draws_concentrates_frequency_on_six_numbers(constant_draws_df):
+def test_calculate_distribution_stats_constant_draws_concentrates_frequency_on_six_numbers(
+    constant_draws_df,
+):
     result = calculate_distribution_stats(constant_draws_df)
     assert result["unique_numbers"] == 6
     assert result["frequency_distribution"][1:7] == [10] * 6
     assert all(f == 0 for f in result["frequency_distribution"][7:])
 
 
-def test_detect_drift_between_periods_returns_empty_result_with_insufficient_history(sample_draws_df):
+def test_detect_drift_between_periods_returns_empty_result_with_insufficient_history(
+    sample_draws_df,
+):
     result = detect_drift_between_periods(sample_draws_df)
     assert result == {"drift_detected": False, "confidence": 0.0, "metrics": {}}
 
 
-def test_detect_drift_between_periods_detects_a_complete_shift_in_which_numbers_are_hot(shifting_history_df):
+def test_detect_drift_between_periods_detects_a_complete_shift_in_which_numbers_are_hot(
+    shifting_history_df,
+):
     result = detect_drift_between_periods(shifting_history_df, sensitivity=0.1)
     structural = detect_structural_breaks(shifting_history_df, sensitivity=0.1)
     assert structural["structural_break_detected"]
@@ -57,7 +63,9 @@ def test_detect_drift_between_periods_detects_a_complete_shift_in_which_numbers_
     assert result["confidence"] == pytest.approx(1.0)
 
 
-def test_detect_recent_drift_uses_whole_dataset_for_both_periods_when_history_too_short(sample_draws_df):
+def test_detect_recent_drift_uses_whole_dataset_for_both_periods_when_history_too_short(
+    sample_draws_df,
+):
     result = detect_recent_drift(sample_draws_df)
     assert not result["recent_drift_detected"]
     assert result["confidence"] == pytest.approx(0.0)
@@ -65,8 +73,12 @@ def test_detect_recent_drift_uses_whole_dataset_for_both_periods_when_history_to
     assert result["metrics"]["historical"]["draws"] == len(sample_draws_df)
 
 
-def test_detect_recent_drift_detects_shift_between_small_recent_window_and_larger_history(shifting_history_df):
-    result = detect_recent_drift(shifting_history_df, recent_window=10, historical_window=20, sensitivity=0.1)
+def test_detect_recent_drift_detects_shift_between_small_recent_window_and_larger_history(
+    shifting_history_df,
+):
+    result = detect_recent_drift(
+        shifting_history_df, recent_window=10, historical_window=20, sensitivity=0.1
+    )
     assert result["recent_drift_detected"]
     assert result["confidence"] == pytest.approx(1.0)
     assert result["normalized_difference"] == pytest.approx(0.37994443653622373)
@@ -78,10 +90,16 @@ def test_run_comprehensive_drift_analysis_uses_default_config_when_none_given(sa
     result = run_comprehensive_drift_analysis(sample_draws_df)
     assert not result["overall_drift_detected"]
     assert result["max_confidence"] == pytest.approx(0.0)
-    assert result["config_used"] == {"sensitivity": 0.1, "recent_window": 30, "historical_window": 100}
+    assert result["config_used"] == {
+        "sensitivity": 0.1,
+        "recent_window": 30,
+        "historical_window": 100,
+    }
 
 
-def test_run_comprehensive_drift_analysis_flags_overall_drift_from_period_and_recent_window(shifting_history_df):
+def test_run_comprehensive_drift_analysis_flags_overall_drift_from_period_and_recent_window(
+    shifting_history_df,
+):
     config = {
         "analysis": {
             "drift_detector": {

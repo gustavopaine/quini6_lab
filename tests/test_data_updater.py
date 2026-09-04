@@ -35,6 +35,7 @@ class FakeResponse:
     def raise_for_status(self):
         if self.status_code >= 400:
             import src.data_updater as du
+
             raise du.requests.HTTPError(f"status {self.status_code}")
 
 

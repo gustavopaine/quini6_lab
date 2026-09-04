@@ -24,7 +24,9 @@ def test_calculate_frequency_scores_sorted_descending(sample_draws_df):
     assert scores == sorted(scores, reverse=True)
 
 
-def test_calculate_frequency_scores_ranks_number_1_highest_since_it_appears_in_most_draws(sample_draws_df):
+def test_calculate_frequency_scores_ranks_number_1_highest_since_it_appears_in_most_draws(
+    sample_draws_df,
+):
     freq_df = calculate_frequency_scores(sample_draws_df)
     top_row = freq_df.iloc[0]
     assert int(top_row["numero"]) == 1
