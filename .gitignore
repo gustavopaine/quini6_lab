@@ -3,6 +3,10 @@
 venv/
 .env
 
+# Metadata generada por `pip install -e .` (FASE 4, v1.4.0) -- se
+# regenera sola en cada instalación editable, no hace falta versionarla.
+*.egg-info/
+
 # Artefactos generados por el sistema (no deben versionarse)
 output/quini6_lab.log
 output/backtest_report.txt

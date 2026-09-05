@@ -44,7 +44,10 @@ quini6_lab/
 │                              probabilistic_filter
 ├── update_data.py          ← Actualiza data/raw/quini6_historico.csv con
 │                              sorteos nuevos (scraper que respeta robots.txt)
-└── requirements.txt
+├── pyproject.toml          ← Fuente de verdad de dependencias, metadata y
+│                              entry points (ver "Instalación" más abajo)
+└── requirements.txt        ← Capa de compatibilidad: instala el proyecto
+                               en modo editable vía pyproject.toml
 ```
 
 Datos y configuración:
@@ -120,11 +123,12 @@ por qué se sacaron del pipeline):
 │   └── probabilistic_filter.py   ← Score bayesiano freq+recencia+co-ocurrencia -- ver run_check.py
 ```
 
-Y `tests/` -- suite pytest (194 tests a la fecha de este documento).
+Y `tests/` -- suite pytest (202 tests a la fecha de este documento).
 
 🔧 Requisitos
 Windows 10/11
-Python 3.10 o superior
+Python 3.11 o superior (fijado en `pyproject.toml`; es la versión con la
+que se verificó toda la suite de tests)
 Visual Studio Code (recomendado)
 PowerShell o CMD
 📥 Instalación Paso a Paso (para principiantes)
@@ -138,11 +142,28 @@ cd quini6_lab
 Verás (venv) al inicio de la línea → estás dentro del entorno.
 
 3. Instalar dependencias
-El archivo requirements.txt ya está en el repo (`pandas`, `scikit-learn`,
-`numpy`, `scipy`, `matplotlib`, `seaborn`, `pyyaml`, `pytest`, `requests`,
-`beautifulsoup4` — ver el archivo para los pisos de versión exactos).
-Solo instala:
+Desde la v1.4.0, `pyproject.toml` es la fuente de verdad de dependencias
+(`pandas`, `scikit-learn`, `numpy`, `scipy`, `matplotlib`, `seaborn`,
+`pyyaml`, `requests`, `beautifulsoup4`, todas con versión fijada), metadata
+del proyecto y los cuatro puntos de entrada (`final_runner.py`,
+`run_backtest.py`, `update_data.py`, `run_check.py`). Dos formas
+equivalentes de instalar, elegí una:
+
+```powershell
+# Opción A: instala el proyecto en modo editable + dependencias de
+# desarrollo (pytest, ruff). Habilita además los comandos de consola
+# quini6-run, quini6-backtest, quini6-update-data, quini6-check.
+pip install -e .[dev]
+
+# Opción B: la misma instalación de arriba, por compatibilidad con el
+# flujo previo -- requirements.txt ahora es solo un alias de -e .[dev],
+# no duplica versiones.
 pip install -r requirements.txt
+```
+
+Los scripts siguen funcionando igual con `python final_runner.py`, etc.,
+uses o no el modo editable.
+
 4. Preparar datos
 Coloca tu archivo quini6_historico.csv en data/raw/.
 El archivo debe tener columnas: fecha, tradicional, la_segunda, revancha, siempre_sale.
@@ -433,7 +454,7 @@ de `_fetch_html` con red mockeada), los modelos (`frequency`, `recency`,
 `final_runner.py`.
 
 ```powershell
-pip install -r requirements.txt
+pip install -e .[dev]   # o: pip install -r requirements.txt (equivalente)
 pytest tests/ -v
 ```
 
