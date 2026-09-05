@@ -83,6 +83,38 @@ como se pidió. Sin trabajo adicional en esta fase.
   el CSV histórico (`updated_df.to_csv(csv_path, index=False)`), un archivo
   igual de crítico. Queda como candidato para un futuro pedido explícito.
 
+### Revisado (Reviewed)
+
+- `/code-review` sobre el diff completo del plan de robustez (FASE 0-3)
+  antes de comitear, según la convención ya establecida en la 1.2.0/1.3.0.
+  No encontró bugs que rompan ninguno de los fixes; 9 hallazgos de
+  calidad/robustez/eficiencia. 4 se corrigieron: `_save_memory` dejaba que
+  `tempfile.mkstemp()` fijara el archivo final en modo 0o600 (angostando
+  permisos en cada escritura, ya que `os.replace()` conserva el modo del
+  temporal) -- ahora preserva el modo que ya tenía el archivo; la limpieza
+  del temporal tras un fallo de escritura descartaba `OSError` en silencio
+  -- ahora loggea un warning; `plot_modalidad_comparison` zippeaba
+  `modalidades` contra una copia literal idéntica de sí misma (`mod_name`
+  y `mod_key` siempre el mismo valor) -- simplificado a una sola variable;
+  el job de lint de CI instalaba todo `requirements.txt` (~150MB de
+  pandas/numpy/scipy) para correr una herramienta autocontenida -- ahora
+  instala solo `ruff`. Se refutó una sospecha (un finder marcó las 10
+  versiones fijadas de `requirements.txt` como potencialmente rotas; se
+  verificaron una por una contra PyPI en vivo y se confirmó instalación
+  limpia + suite verde). 4 se dejaron pendientes, documentados en vez de
+  corregidos en silencio: la escritura atómica no cierra la carrera de
+  lectura-modificación-escritura entre llamadas concurrentes a
+  `record_decision()` (dos procesos overlapping pueden pisarse una entrada
+  -- preexistente, no introducido por este diff, y requeriría locking, fuera
+  de lo pedido); no se extrajo un helper compartido de escritura atómica
+  para reusar cuando se corrija el mismo patrón en `data_updater.py` (
+  abstracción prematura para un solo call site hoy); `requirements.txt`
+  solo fija dependencias directas, no transitivas (pillow, fonttools,
+  joblib, etc. -- decisión ya tomada en FASE 0, sin adoptar pip-tools/lock
+  file completo); `analyze_ensemble_composition` sigue recalculando
+  frecuencia/recencia/co-ocurrencia dos veces -- mismo hallazgo ya evaluado
+  y diferido en la revisión de la 1.3.0, no agravado por este diff.
+
 ## [1.3.0] - 2026-09-04
 
 Corrige los 7 bugs documentados como "Conocido, no resuelto" en la 1.2.0
