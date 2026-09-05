@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -206,6 +207,100 @@ def test_save_memory_leaves_original_file_untouched_when_write_fails(tmp_path, m
     assert memory_path.read_text(encoding="utf-8") == original_content
     leftover_files = [p for p in tmp_path.iterdir() if p != memory_path]
     assert leftover_files == []
+
+
+def test_save_memory_leaves_original_file_untouched_when_replace_fails(tmp_path, monkeypatch):
+    # Cubre el otro punto de falla de _save_memory (hallazgo de /code-review):
+    # el test anterior solo fallaba dentro de json.dump, antes de que
+    # os.replace() se llegara a invocar. Este fuerza el fallo en os.replace()
+    # mismo (ej. un problema real de filesystem al reemplazar), y verifica
+    # que el archivo original sigue intacto y no queda un temporal huérfano.
+    memory_path = tmp_path / "memory.json"
+    memory = DecisionMemory(memory_path=str(memory_path))
+    memory.record_decision(
+        criterion_state="VALID",
+        stability_metrics=_stability_metrics(),
+        ensemble_numbers=[1, 2, 3, 4, 5, 6],
+    )
+    original_content = memory_path.read_text(encoding="utf-8")
+
+    monkeypatch.setattr(
+        "src.decision_memory.os.replace",
+        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("boom")),
+    )
+
+    with pytest.raises(OSError):
+        memory.record_decision(
+            criterion_state="INVALID",
+            stability_metrics=_stability_metrics(),
+            ensemble_numbers=[7, 8, 9, 10, 11, 12],
+        )
+
+    assert memory_path.read_text(encoding="utf-8") == original_content
+    leftover_files = [p for p in tmp_path.iterdir() if p != memory_path]
+    assert leftover_files == []
+
+
+def test_save_memory_preserves_existing_file_permission_bits(tmp_path, monkeypatch):
+    # Hallazgo de /code-review: tempfile.mkstemp() crea el temporal en modo
+    # 0o600 siempre (sin importar umask), y os.replace() conserva ese modo
+    # en el archivo final -- sin este chmod, cada escritura iría angostando
+    # los permisos de decision_memory.json. Verificamos que _save_memory
+    # llama a os.chmod con el modo que ya tenía el archivo, en vez de dejar
+    # pasar el 0o600 de mkstemp sin tocar.
+    memory_path = tmp_path / "memory.json"
+    memory = DecisionMemory(memory_path=str(memory_path))
+    memory.record_decision(
+        criterion_state="VALID",
+        stability_metrics=_stability_metrics(),
+        ensemble_numbers=[1, 2, 3, 4, 5, 6],
+    )
+    expected_mode = os.stat(memory_path).st_mode & 0o777
+
+    chmod_calls = []
+    original_chmod = os.chmod
+
+    def spy_chmod(path, mode):
+        chmod_calls.append(mode)
+        return original_chmod(path, mode)
+
+    monkeypatch.setattr("src.decision_memory.os.chmod", spy_chmod)
+
+    memory.record_decision(
+        criterion_state="INVALID",
+        stability_metrics=_stability_metrics(),
+        ensemble_numbers=[7, 8, 9, 10, 11, 12],
+    )
+
+    assert chmod_calls == [expected_mode]
+
+
+def test_save_memory_logs_warning_when_temp_file_cleanup_fails(tmp_path, monkeypatch, caplog):
+    # Hallazgo de /code-review: antes, `except OSError: pass` en la limpieza
+    # del temporal tras un fallo de escritura descartaba el error en
+    # silencio -- un archivo .tmp huérfano se acumulaba sin ningún rastro
+    # que le indicara a un operador dónde mirar.
+    memory_path = tmp_path / "memory.json"
+    memory = DecisionMemory(memory_path=str(memory_path))
+
+    monkeypatch.setattr(
+        "src.decision_memory.json.dump",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("write boom")),
+    )
+    monkeypatch.setattr(
+        "src.decision_memory.os.remove",
+        lambda *args, **kwargs: (_ for _ in ()).throw(PermissionError("cleanup boom")),
+    )
+
+    with caplog.at_level("WARNING", logger="quini6_lab.decision_memory"):
+        with pytest.raises(RuntimeError):
+            memory.record_decision(
+                criterion_state="VALID",
+                stability_metrics=_stability_metrics(),
+                ensemble_numbers=[1, 2, 3, 4, 5, 6],
+            )
+
+    assert any("temporal" in record.message for record in caplog.records)
 
 
 def test_record_decision_backs_up_and_warns_when_existing_file_is_malformed_json(tmp_path, caplog):

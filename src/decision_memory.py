@@ -110,12 +110,30 @@ class DecisionMemory:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(memory, f, indent=4, ensure_ascii=False)
+            # mkstemp crea el archivo temporal en modo 0o600 (siempre, sin
+            # importar umask -- es su comportamiento de seguridad por
+            # defecto). os.replace() conserva ese modo en el archivo final,
+            # así que sin este chmod cada escritura iría angostando los
+            # permisos de decision_memory.json hasta dejarlo solo-lectura
+            # para el dueño, rompiendo a cualquier otro lector/proceso que
+            # dependiera de los permisos que ya tenía (o los por defecto de
+            # open(path, "w"), la primera vez que se crea).
+            try:
+                mode = os.stat(self.memory_path).st_mode & 0o777
+            except FileNotFoundError:
+                mode = 0o644
+            os.chmod(tmp_path, mode)
             os.replace(tmp_path, self.memory_path)
         except BaseException:
             try:
                 os.remove(tmp_path)
-            except OSError:
-                pass
+            except OSError as cleanup_error:
+                logger.warning(
+                    "No se pudo limpiar el archivo temporal '%s' tras un fallo "
+                    "de escritura (%s). Puede quedar huérfano en el directorio.",
+                    tmp_path,
+                    cleanup_error,
+                )
             raise
 
     # --------------------------------------------------
