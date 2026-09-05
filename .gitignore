@@ -3,9 +3,12 @@
 venv/
 .env
 
-# Metadata generada por `pip install -e .` (FASE 4, v1.4.0) -- se
-# regenera sola en cada instalación editable, no hace falta versionarla.
+# Metadata y artefactos de build generados por pip/setuptools (FASE 4,
+# v1.4.0) -- se regeneran solos con `pip install -e .` / `python -m
+# build`, no hace falta versionarlos.
 *.egg-info/
+/build/
+/dist/
 
 # Artefactos generados por el sistema (no deben versionarse)
 output/quini6_lab.log

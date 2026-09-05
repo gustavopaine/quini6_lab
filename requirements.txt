@@ -1,6 +1,4 @@
-# Capa de compatibilidad: los pins reales viven en pyproject.toml (FASE 4,
-# v1.4.0). Esta línea instala el proyecto en modo editable junto con las
-# dependencias de desarrollo (pytest, ruff), para que `pip install -r
-# requirements.txt` siga funcionando sin duplicar versiones en dos archivos
-# -- exactamente el riesgo de reproducibilidad que se corrigió en FASE 0.
+# Capa de compatibilidad -- los pins reales y el proceso para actualizarlos
+# viven en pyproject.toml (sección [project] > dependencies). No dupliques
+# esa explicación acá; si cambia, se lee de una sola fuente.
 -e .[dev]

@@ -1,5 +1,11 @@
 [build-system]
-requires = ["setuptools>=68"]
+# Acotado (no solo ">=68") por la misma razón que FASE 0 fijó las
+# dependencias de runtime: un entorno de build nuevo sin este techo
+# resuelve la última versión de setuptools disponible en PyPI sin aviso
+# (hoy 84.x), y setuptools >=77 deprecó license = {file = ...} en favor
+# de un string SPDX (license = "MIT") -- verificar esa migración antes de
+# subir el techo, no solo cuando falle.
+requires = ["setuptools>=68,<80"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,6 +18,12 @@ requires-python = ">=3.11"
 authors = [
     { name = "Gustavo Eduardo Painef", email = "agencia.mldigital1@gmail.com" },
 ]
+# Versiones fijadas con == (no rangos) para que el entorno sea
+# reproducible entre máquinas (ver CHANGELOG v1.4.0, FASE 0). Para
+# actualizar una deliberadamente: subir la versión acá, correr la suite
+# completa (pytest tests/ -v), y dejar constancia en el CHANGELOG del
+# motivo del bump -- el mismo proceso que regía requirements.txt antes de
+# que pasara a ser un alias de este archivo.
 dependencies = [
     "pandas==3.0.5",
     "scikit-learn==1.9.0",
