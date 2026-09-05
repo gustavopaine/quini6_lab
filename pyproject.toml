@@ -1,3 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quini6-lab"
+version = "1.4.0"
+description = "Sistema de decision bajo incertidumbre sobre datos historicos del Quini 6 (Argentina) -- NO es un predictor de sorteos."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Gustavo Eduardo Painef", email = "agencia.mldigital1@gmail.com" },
+]
+dependencies = [
+    "pandas==3.0.5",
+    "scikit-learn==1.9.0",
+    "numpy==2.4.6",
+    "scipy==1.17.1",
+    "matplotlib==3.11.1",
+    "seaborn==0.13.2",
+    "pyyaml==6.0.3",
+    "requests==2.34.2",
+    "beautifulsoup4==4.15.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.16.6",
+]
+
+# Los cuatro puntos de entrada reales del proyecto (cada uno ya tiene su
+# propio def main() y su propio if __name__ == "__main__":). Quedan
+# disponibles como comandos de consola tras `pip install -e .`, sin
+# reemplazar el uso directo (`python final_runner.py`, etc.), que sigue
+# funcionando igual.
+[project.scripts]
+quini6-run = "final_runner:main"
+quini6-backtest = "run_backtest:main"
+quini6-update-data = "update_data:main"
+quini6-check = "run_check:main"
+
+[tool.setuptools]
+py-modules = ["final_runner", "run_backtest", "update_data", "run_check"]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100

@@ -1,18 +1,6 @@
-# Versiones fijadas con == (no >=) para que el entorno sea reproducible entre
-# máquinas: rangos abiertos permitieron que pandas/numpy/scikit-learn avanzaran
-# varias major versions por detrás del pin real sin que nadie lo notara (ver
-# CHANGELOG v1.4.0). Estas son las versiones instaladas y verificadas contra
-# la suite completa (196 tests, pytest tests/ -v). Para actualizar
-# deliberadamente: subir la versión acá, correr la suite completa, y dejar
-# constancia en el CHANGELOG del motivo del bump.
-pandas==3.0.5
-scikit-learn==1.9.0
-numpy==2.4.6
-scipy==1.17.1
-matplotlib==3.11.1
-seaborn==0.13.2
-pyyaml==6.0.3
-pytest==9.1.1
-requests==2.34.2
-beautifulsoup4==4.15.0
-ruff==0.16.6
+# Capa de compatibilidad: los pins reales viven en pyproject.toml (FASE 4,
+# v1.4.0). Esta línea instala el proyecto en modo editable junto con las
+# dependencias de desarrollo (pytest, ruff), para que `pip install -r
+# requirements.txt` siga funcionando sin duplicar versiones en dos archivos
+# -- exactamente el riesgo de reproducibilidad que se corrigió en FASE 0.
+-e .[dev]
