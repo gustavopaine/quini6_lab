@@ -158,6 +158,24 @@ como se pidió. Sin trabajo adicional en esta fase.
   agotado en la máquina de desarrollo (no relacionado con el código); se
   liberaron ~13 GB purgando el caché de pip y se reintentó con éxito.
 
+### Revisado (Reviewed) -- ronda 2, sobre FASE 4
+
+- `/code-review` sobre `origin/main..HEAD` (el chore de gitignore + FASE 4
+  completa) antes de pushear. 4 hallazgos, los 4 reales y corregidos:
+  faltaban `__init__.py` en `src/analysis`, `src/models`, `src/reporting`
+  -- el finder clásico de setuptools los excluía de cualquier build real
+  (no de `pip install -e .`, que apunta directo al árbol fuente sin pasar
+  por discovery); verificado con `setuptools.discovery.PackageFinder` y
+  con un build real (`python -m build --wheel`) antes y después del fix.
+  `build-system.requires` sin techo superior resolvería hoy setuptools
+  84.x en un entorno nuevo, y setuptools >=77 deprecó
+  `license = {file=...}` -- acotado a `>=68,<80` con comentario. La guía
+  de cómo bumpear una versión fijada estaba duplicada entre
+  `requirements.txt` y el CHANGELOG -- consolidada junto a
+  `[project.dependencies]` en `pyproject.toml`, única fuente. Quedó un
+  directorio `build/` real en el repo de la verificación de FASE 4 --
+  agregado a `.gitignore` junto con `/dist/`.
+
 ## [1.3.0] - 2026-09-04
 
 Corrige los 7 bugs documentados como "Conocido, no resuelto" en la 1.2.0
