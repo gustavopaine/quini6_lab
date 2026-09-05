@@ -12,3 +12,9 @@ output/backtest_report.txt
 # antes de cada escritura). Quedan localmente como red de seguridad,
 # no hace falta versionarlos.
 data/raw/*.bak-*
+
+# Memoria doctrinaria: estado de runtime (log de decisiones de cada
+# corrida real de final_runner.py), no código ni dataset fuente -- cada
+# entorno acumula el suyo, no tiene sentido versionarlo ni resolver sus
+# conflictos de merge.
+data/memory/decision_memory.json
