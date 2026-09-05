@@ -115,6 +115,49 @@ como se pidió. Sin trabajo adicional en esta fase.
   frecuencia/recencia/co-ocurrencia dos veces -- mismo hallazgo ya evaluado
   y diferido en la revisión de la 1.3.0, no agravado por este diff.
 
+### Chore
+
+- `data/memory/decision_memory.json` deja de trackearse en git: es estado
+  de runtime (log de decisiones de cada corrida real), no código ni
+  dataset fuente -- cada entorno acumula el suyo. Agregado a `.gitignore`
+  y sacado del tracking con `git rm --cached` (el archivo sigue en disco).
+  `data/raw/quini6_historico.csv` se deja fuera de este cambio a propósito:
+  es el dataset fuente del proyecto, no un artefacto generado -- sacarlo
+  del tracking cambiaría qué trae el repo al clonarlo, una decisión más
+  grande que no se tomó acá.
+
+### FASE 4 -- Empaquetado y reproducibilidad
+
+- **`pyproject.toml`**: metadata del proyecto (nombre, versión, descripción,
+  licencia MIT), dependencias migradas de `requirements.txt` con las
+  versiones fijadas en FASE 0 -- separadas en runtime y `dev` extra
+  (`pytest`, `ruff`), distinción que un `requirements.txt` plano no
+  permitía. Entry points para los cuatro puntos de entrada reales
+  (`quini6-run`, `quini6-backtest`, `quini6-update-data`, `quini6-check`,
+  cada uno `module:main`); el uso directo (`python final_runner.py`, etc.)
+  sigue funcionando igual.
+- **`requirements.txt` como capa de compatibilidad**: pasa a ser una sola
+  línea (`-e .[dev]`) que instala vía `pyproject.toml`, en vez de duplicar
+  versiones en dos archivos -- exactamente el riesgo de reproducibilidad
+  que FASE 0 corrigió. Alternativa a eliminarlo del todo, elegida para no
+  romper el flujo `pip install -r requirements.txt` que ya conocía
+  cualquiera con el repo clonado antes de esta versión.
+- **README actualizado**: sección de instalación con ambas formas
+  (`pip install -e .[dev]` y el alias de compatibilidad), requisito de
+  Python corregido de "3.10 o superior" (nunca verificado) a "3.11 o
+  superior" (la versión con la que corre toda la suite), árbol de
+  estructura con `pyproject.toml`, conteo de tests actualizado (194 -> 202,
+  drift menor detectado de paso).
+- **`.gitignore`**: `*.egg-info/` (metadata que `pip install -e .` regenera
+  sola en el root del repo).
+- **Verificación de instalación limpia**: venv nuevo, `pip install -e .`,
+  `pytest tests/ -v` -- 202 passed, 0 failed. Entry points confirmados
+  (`quini6-run.exe`, `quini6-backtest.exe`, `quini6-update-data.exe`,
+  `quini6-check.exe` generados correctamente en `Scripts/`).
+  Nota operativa: la primera verificación falló por espacio en disco
+  agotado en la máquina de desarrollo (no relacionado con el código); se
+  liberaron ~13 GB purgando el caché de pip y se reintentó con éxito.
+
 ## [1.3.0] - 2026-09-04
 
 Corrige los 7 bugs documentados como "Conocido, no resuelto" en la 1.2.0
