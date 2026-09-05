@@ -184,15 +184,9 @@ class Quini6Dashboard:
         modalidades = ["Tradicional", "La Segunda", "Revancha", "Siempre Sale"]
         colors = ["#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4"]
 
-        for idx, (mod_name, mod_key) in enumerate(
-            zip(
-                modalidades,
-                ["Tradicional", "La Segunda", "Revancha", "Siempre Sale"],
-                strict=True,
-            )
-        ):
-            if mod_key in diag_modalidad:
-                top_numbers = diag_modalidad[mod_key].get("top", [])
+        for idx, mod_name in enumerate(modalidades):
+            if mod_name in diag_modalidad:
+                top_numbers = diag_modalidad[mod_name].get("top", [])
                 if top_numbers:
                     bars = axes[idx].bar(
                         range(1, len(top_numbers) + 1),
