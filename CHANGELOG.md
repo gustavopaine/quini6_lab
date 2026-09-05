@@ -4,13 +4,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 versionado según [SemVer](https://semver.org/lang/es/).
 
-## [1.4.0] - en progreso
+## [1.4.0] - 2026-09-04
 
 Plan de robustez de ingeniería en 4 fases (estabilizar lo existente, CI
 básico, backlog de bugs documentado, robustez operativa), ejecutado un paso
-a la vez con confirmación explícita entre fases. Esta entrada se completa a
-medida que avanzan las fases; no toca la doctrina del sistema (separación
-señal/decisión, advertencia sobre el azar) -- solo ingeniería.
+a la vez con confirmación explícita entre fases. No toca la doctrina del
+sistema (separación señal/decisión, advertencia sobre el azar) -- solo
+ingeniería.
 
 ### FASE 0 -- Estabilizar lo que ya existe
 
@@ -54,6 +54,34 @@ señal/decisión, advertencia sobre el azar) -- solo ingeniería.
 - **Verificación**: `pytest tests/ -v` -- 197 tests, todos verdes, antes y
   después de la pasada de formateo y de cada corrección de bugbear.
   `ruff check .` y `ruff format --check .` limpios.
+
+### FASE 2 -- Backlog ya documentado
+
+Los 7 bugs listados en "Conocido, no resuelto" de la 1.2.0 ya se habían
+corregido en la 1.3.0 (ver esa sección más abajo), con test de regresión
+para cada uno siguiendo el mismo patrón (test que primero documenta el bug,
+después el fix), empezando por `probabilistic_filter.window_frequencies`
+como se pidió. Sin trabajo adicional en esta fase.
+
+### FASE 3 -- Robustez operativa
+
+- **Escritura atómica de `decision_memory.json`**: `DecisionMemory._save_memory`
+  sobreescribía el archivo directamente (`open(path, "w")` trunca de
+  inmediato); si `json.dump` fallaba a mitad de camino (proceso matado,
+  disco lleno), el archivo quedaba truncado/corrupto, perdiendo todo el
+  historial de decisiones. Ahora escribe a un archivo temporal en el mismo
+  directorio y usa `os.replace()` (atómico a nivel de sistema operativo):
+  o el archivo viejo completo sigue ahí, o el nuevo completo lo reemplaza.
+  `_ensure_storage` reutiliza el mismo helper en vez de duplicar la lógica.
+- **Verificación**: `pytest tests/ -v` -- 199 tests, todos verdes. Dos tests
+  nuevos: uno confirma que no queda un archivo temporal huérfano tras una
+  escritura exitosa, otro fuerza un fallo a mitad de `json.dump` y confirma
+  que el archivo original queda intacto (antes de este fix, fallaba: el
+  archivo quedaba vacío).
+- **Fuera de alcance de esta fase** (mencionado, no implementado): el mismo
+  patrón de sobreescritura directa existe en `data_updater.py` al guardar
+  el CSV histórico (`updated_df.to_csv(csv_path, index=False)`), un archivo
+  igual de crítico. Queda como candidato para un futuro pedido explícito.
 
 ## [1.3.0] - 2026-09-04
 
