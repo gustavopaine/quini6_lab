@@ -10,6 +10,7 @@ Preserva trazabilidad y disciplina del proceso.
 import json
 import logging
 import os
+import tempfile
 from datetime import datetime
 
 logger = logging.getLogger("quini6_lab.decision_memory")
@@ -38,8 +39,7 @@ class DecisionMemory:
             os.makedirs(directory, exist_ok=True)
 
         if not os.path.exists(self.memory_path):
-            with open(self.memory_path, "w", encoding="utf-8") as f:
-                json.dump([], f, indent=4)
+            self._save_memory([])
 
     def _load_memory(self):
         try:
@@ -96,8 +96,27 @@ class DecisionMemory:
             )
 
     def _save_memory(self, memory):
-        with open(self.memory_path, "w", encoding="utf-8") as f:
-            json.dump(memory, f, indent=4, ensure_ascii=False)
+        """
+        Escribe memory a self.memory_path de forma atómica: primero a un
+        archivo temporal en el mismo directorio, después os.replace() sobre
+        el archivo final. os.replace() es atómico a nivel de sistema
+        operativo (POSIX y Windows), así que un fallo a mitad de camino
+        (proceso matado, disco lleno) dentro de json.dump dejaba antes el
+        archivo original truncado/corrupto -- ahora deja el archivo original
+        intacto, porque el reemplazo nunca llega a ocurrir.
+        """
+        directory = os.path.dirname(self.memory_path) or "."
+        fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".decision_memory_", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(memory, f, indent=4, ensure_ascii=False)
+            os.replace(tmp_path, self.memory_path)
+        except BaseException:
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+            raise
 
     # --------------------------------------------------
     # API pública

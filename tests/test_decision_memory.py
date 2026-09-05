@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from src.decision_memory import DecisionMemory
 from conftest import make_stability_metrics as _stability_metrics
 
@@ -157,6 +159,53 @@ def test_multiple_record_decision_calls_accumulate_in_order(tmp_path):
     assert len(stored) == 2
     assert [entry["policy"] for entry in stored] == ["ACT", "ABSTAIN"]
     assert stored[1]["ensemble_numbers"] == [7, 8, 9, 10, 11, 12]
+
+
+def test_record_decision_does_not_leave_a_temp_file_behind(tmp_path):
+    memory_path = tmp_path / "memory.json"
+    memory = DecisionMemory(memory_path=str(memory_path))
+
+    memory.record_decision(
+        criterion_state="VALID",
+        stability_metrics=_stability_metrics(),
+        ensemble_numbers=[1, 2, 3, 4, 5, 6],
+    )
+
+    assert list(tmp_path.iterdir()) == [memory_path]
+
+
+def test_save_memory_leaves_original_file_untouched_when_write_fails(tmp_path, monkeypatch):
+    # FASE 3 (v1.4.0): _save_memory sobreescribía data/memory/decision_memory.json
+    # directamente (open(path, "w") trunca de inmediato). Si json.dump fallaba a
+    # mitad de camino (proceso matado, disco lleno, etc.), el archivo quedaba
+    # truncado/corrupto -- perdiendo todo el historial previo, no solo la
+    # entrada nueva. Ahora escribe a un archivo temporal en el mismo directorio
+    # y usa os.replace, que es atómico: o el archivo viejo completo sigue ahí,
+    # o el nuevo completo lo reemplaza -- nunca un estado a medio escribir.
+    memory_path = tmp_path / "memory.json"
+    memory = DecisionMemory(memory_path=str(memory_path))
+    memory.record_decision(
+        criterion_state="VALID",
+        stability_metrics=_stability_metrics(),
+        ensemble_numbers=[1, 2, 3, 4, 5, 6],
+    )
+    original_content = memory_path.read_text(encoding="utf-8")
+
+    monkeypatch.setattr(
+        "src.decision_memory.json.dump",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")),
+    )
+
+    with pytest.raises(RuntimeError):
+        memory.record_decision(
+            criterion_state="INVALID",
+            stability_metrics=_stability_metrics(),
+            ensemble_numbers=[7, 8, 9, 10, 11, 12],
+        )
+
+    assert memory_path.read_text(encoding="utf-8") == original_content
+    leftover_files = [p for p in tmp_path.iterdir() if p != memory_path]
+    assert leftover_files == []
 
 
 def test_record_decision_backs_up_and_warns_when_existing_file_is_malformed_json(tmp_path, caplog):
