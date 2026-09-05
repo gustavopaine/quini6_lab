@@ -31,8 +31,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - name: Install ruff
+        run: pip install ruff==0.16.6
 
       - name: Check lint (ruff check)
         run: ruff check .
