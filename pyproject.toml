@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quini6-lab"
-version = "1.4.0"
+version = "1.5.0"
 description = "Sistema de decision bajo incertidumbre sobre datos historicos del Quini 6 (Argentina) -- NO es un predictor de sorteos."
 readme = "README.md"
 license = { file = "LICENSE" }

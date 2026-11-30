@@ -19,6 +19,7 @@ def generate_decision_report(
     stability_metrics,
     dataset_diagnostics_by_modalidad=None,  # ← Nuevo parámetro opcional
     strategy_used=None,
+    evidence=None,
 ):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     # is not None (no truthy check): exploration_policy.py solo pone
@@ -55,11 +56,35 @@ def generate_decision_report(
     # Métricas de estabilidad
     # ----------------------------
     next_section("MÉTRICAS DE ESTABILIDAD")
-    lines.append(f"- persistence_mean: {stability_metrics.get('persistence_mean')}")
-    lines.append("- window_sensitivity:")
-    lines.append(str(stability_metrics.get("window_sensitivity")))
-    lines.append(f"- entropy: {stability_metrics.get('entropy')}")
-    lines.append(f"- robustness: {stability_metrics.get('robustness')}\n")
+
+    def _fmt(v, nd=3):
+        return f"{v:.{nd}f}" if isinstance(v, (int, float)) else "n/d"
+
+    sm = stability_metrics or {}
+    lines.append(
+        f"- Persistencia del ranking (ventanas disjuntas): {_fmt(sm.get('persistence_mean'))} "
+        f"| esperado al azar: {_fmt(sm.get('null_persistence_mean'))} "
+        f"(p95 azar: {_fmt(sm.get('null_persistence_p95'))})"
+    )
+    lines.append(
+        f"- p-valor contra el azar: {_fmt(sm.get('persistence_p_value'))} "
+        f"({sm.get('n_simulations', 0)} simulaciones)"
+    )
+    lines.append(f"- Solapamiento por ventana: {sm.get('window_sensitivity')}")
+    lines.append(f"- Robustez (peor ventana): {_fmt(sm.get('robustness'))}")
+    lines.append(
+        f"- Entropía normalizada de frecuencias (1 = uniforme): {_fmt(sm.get('entropy'))}\n"
+    )
+    if evidence is not None:
+        lines.append("Evidencia fuera de muestra (backtest walk-forward de la estrategia emitida):")
+        lines.append(
+            f"- Sorteos evaluados: {evidence.get('n_draws')} | aciertos promedio: "
+            f"{_fmt(evidence.get('observed_mean_hits'))} vs azar {_fmt(evidence.get('expected_mean_hits_random'))}"
+        )
+        lines.append(
+            f"- p-valor: {_fmt(evidence.get('p_value'), 4)} (alpha {_fmt(evidence.get('alpha'), 4)}) -> "
+            f"{'ventaja significativa' if evidence.get('significant') else 'sin ventaja demostrada'}\n"
+        )
 
     # ----------------------------
     # Combinación generada (solo si hay jugada -- no tiene sentido mostrar
@@ -85,6 +110,12 @@ def generate_decision_report(
             lines.append(f"🔹 {modalidad.title()}")
             lines.append(f"  🔺 Más salidores: {', '.join(map(str, stats['top']))}")
             lines.append(f"  🔻 Menos salidores: {', '.join(map(str, stats['bottom']))}")
+            if stats.get("p_value") is not None:
+                verdict = "compatible" if stats["p_value"] >= 0.05 else "NO compatible"
+                lines.append(
+                    f"  Chi-cuadrado de uniformidad: p={stats['p_value']:.3f} ({verdict} con un sorteo uniforme; "
+                    f"{stats.get('n', '?')} sorteos)"
+                )
         lines.append("")
 
     # ----------------------------

@@ -7,27 +7,45 @@ from src.models.ensemble_model import (
 )
 from src.models.recency_model import get_top_recency_numbers
 from src.models.cooccurrence_model import generate_cooccurrence_recommendation
+from src.models.frequency_model import get_top_frequency_numbers
+
+
+def _reference_ranking(df, weights=None, params=None):
+    """Implementación de referencia, independiente de ensemble_model, de la regla
+    documentada: cada modelo aporta weight * (20 - posición) a cada número de su
+    lista; orden por puntaje descendente y número ascendente."""
+    weights = weights or {"frequency": 0.4, "recency": 0.4, "cooccurrence": 0.2}
+    params = params or {}
+    lists = {
+        "frequency": get_top_frequency_numbers(df, n=params.get("frequency", {}).get("n", 20)),
+        "recency": get_top_recency_numbers(
+            df,
+            n=params.get("recency", {}).get("n", 20),
+            decay_factor=params.get("recency", {}).get("decay_factor", 0.95),
+        ),
+        "cooccurrence": generate_cooccurrence_recommendation(
+            df,
+            n=params.get("cooccurrence", {}).get("n", 20),
+            min_support=params.get("cooccurrence", {}).get("min_support", 0.05),
+        ),
+    }
+    scores = {}
+    for model, nums in lists.items():
+        for i, num in enumerate(nums):
+            scores[num] = scores.get(num, 0.0) + weights[model] * (20 - i)
+    ranking = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    return ranking, lists
 
 
 def test_calculate_ensemble_scores_combines_all_three_models_with_default_weights(sample_draws_df):
     ensemble_df = calculate_ensemble_scores(sample_draws_df)
+    ranking, lists = _reference_ranking(sample_draws_df)
 
     assert list(ensemble_df.columns) == ["numero", "ensemble_score"]
-    assert ensemble_df.shape == (38, 2)
     assert not ensemble_df["numero"].duplicated().any()
-
-    # Corregido (v1.4.0): el default hardcodeado acá pasó de
-    # {'frequency': 0.4, 'recency': 0.3, 'cooccurrence': 0.3} a
-    # {'frequency': 0.4, 'recency': 0.4, 'cooccurrence': 0.2} -- el mismo que
-    # config/system_config.yaml (fuente de verdad única, doctrina v1.1.0) --
-    # así que estos valores dorados cambiaron respecto a versiones previas.
-    top10 = list(ensemble_df.head(10)["numero"])
-    assert top10 == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
-    assert ensemble_df.iloc[0]["ensemble_score"] == pytest.approx(12.0)
-
-    numbers_seen = set(sample_draws_df[[f"n{i}" for i in range(1, 7)]].values.flatten())
-    numbers_never_scored = numbers_seen - set(ensemble_df["numero"])
-    assert numbers_never_scored == {39, 40}
+    assert ensemble_df["numero"].tolist() == [n for n, _ in ranking]
+    assert ensemble_df["ensemble_score"].tolist() == pytest.approx([sc for _, sc in ranking])
+    assert set(ensemble_df["numero"]) == set().union(*map(set, lists.values()))
 
 
 def test_calculate_ensemble_scores_is_reproducible_across_repeated_calls(sample_draws_df):
@@ -99,10 +117,9 @@ def test_calculate_ensemble_scores_treats_empty_config_dict_same_as_default(samp
 
 
 def test_get_ensemble_recommendation_returns_top_n_numbers_by_score(sample_draws_df):
-    # Valores dorados actualizados en v1.4.0 junto con el default de weights
-    # (ver test_calculate_ensemble_scores_combines_all_three_models_with_default_weights).
-    assert get_ensemble_recommendation(sample_draws_df, n=6) == [1, 2, 6, 3, 7, 4]
-    assert get_ensemble_recommendation(sample_draws_df, n=10) == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
+    ranking, _ = _reference_ranking(sample_draws_df)
+    assert get_ensemble_recommendation(sample_draws_df, n=6) == [n for n, _ in ranking[:6]]
+    assert get_ensemble_recommendation(sample_draws_df, n=10) == [n for n, _ in ranking[:10]]
 
 
 def test_get_ensemble_recommendation_with_custom_config_reflects_its_weights(sample_draws_df):
@@ -123,10 +140,10 @@ def test_get_ensemble_recommendation_with_custom_config_reflects_its_weights(sam
 def test_get_ensemble_recommendation_returns_all_scored_numbers_when_n_exceeds_them(
     sample_draws_df,
 ):
+    ranking, _ = _reference_ranking(sample_draws_df)
     result = get_ensemble_recommendation(sample_draws_df, n=50)
-
-    assert len(result) == 38
-    assert result[:10] == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
+    assert result == [n for n, _ in ranking]
+    assert len(result) < 46
 
 
 def test_analyze_ensemble_composition_returns_expected_keys_and_default_weights(sample_draws_df):
@@ -145,13 +162,11 @@ def test_analyze_ensemble_composition_returns_expected_keys_and_default_weights(
     # individual_models (n=20 cada uno, sin relación con los pesos), no depende
     # de qué pesos se usaron para ordenar ensemble_top.
     assert analysis["weights_used"] == {"frequency": 0.4, "recency": 0.4, "cooccurrence": 0.2}
-    assert analysis["ensemble_top"] == [1, 2, 6, 3, 7, 4, 8, 5, 9, 25]
-    # Corregido (v1.3.0): individual_models ahora usa n=20 por modelo (el mismo
-    # default que calculate_ensemble_scores, no el n=10 hardcodeado de antes), así
-    # que más números del ensemble_top caen dentro de cada lista individual y las
-    # contribuciones suben respecto al valor previo ({'frequency': 6,
-    # 'cooccurrence': 9, 'recency': 4}).
-    assert analysis["model_contributions"] == {"frequency": 6, "cooccurrence": 10, "recency": 5}
+    ranking, lists = _reference_ranking(sample_draws_df)
+    top = [n for n, _ in ranking[:10]]
+    assert analysis["ensemble_top"] == top
+    expected_contrib = {m: sum(n in lists[m] for n in top) for m in lists}
+    assert analysis["model_contributions"] == {m: c for m, c in expected_contrib.items() if c}
     assert set(analysis["individual_models"].keys()) == {"frequency", "recency", "cooccurrence"}
     assert len(analysis["individual_models"]["frequency"]) == 20
 
@@ -183,7 +198,11 @@ def test_analyze_ensemble_composition_individual_model_lists_respect_configured_
     assert len(analysis["individual_models"]["frequency"]) == 3
     assert len(analysis["individual_models"]["recency"]) == 3
     assert len(analysis["individual_models"]["cooccurrence"]) == 3
-    assert analysis["ensemble_top"] == [1, 2, 3, 6, 7, 8]
+    ranking, _ = _reference_ranking(
+        sample_draws_df, config["models"]["weights"], config["models"]["parameters"]
+    )
+    assert analysis["ensemble_top"] == [n for n, _ in ranking[:10]]
+    assert analysis["ensemble_top"][:3] == [1, 2, 3]  # peso total en frecuencia
 
 
 def test_analyze_ensemble_composition_individual_model_lists_use_configured_decay_and_min_support(

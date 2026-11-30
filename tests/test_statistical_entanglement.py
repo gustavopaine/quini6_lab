@@ -81,13 +81,11 @@ def test_find_quantum_correlated_numbers_returns_empty_list_for_empty_target(sam
     assert find_quantum_correlated_numbers([], data, n=3) == []
 
 
-def test_find_quantum_correlated_numbers_never_returns_number_zero_as_a_tie_filler(sample_draws_df):
+def test_find_quantum_correlated_numbers_includes_00_as_a_valid_number(sample_draws_df):
     data = calculate_statistical_entanglement(sample_draws_df)
     correlated = find_quantum_correlated_numbers([35], data, n=10)
-    # Corregido (v1.3.0): la función iteraba range(46), un rango que incluye el
-    # índice 0, que nunca es un número válido de Quini 6 (los sorteos usan 1-45).
-    # Cuando se pedían más resultados que números realmente correlacionados, 0
-    # entraba como relleno de empate junto con números válidos como si fuera una
-    # sugerencia real. Ahora el candidato itera range(1, 46) y 0 nunca aparece.
-    assert 0 not in correlated
-    assert correlated == [36, 37, 38, 39, 40, 1, 2, 3, 4, 5]
+    # Corrección v1.5.0: el cambio de v1.3.0 excluía el 00 creyendo que el juego
+    # usa 1-45, pero el reglamento (art. 20) define el universo 00-45. Los
+    # correlacionados reales (36-40) van primero; los empates se completan en
+    # orden ascendente, empezando por el 00.
+    assert correlated == [36, 37, 38, 39, 40, 0, 1, 2, 3, 4]

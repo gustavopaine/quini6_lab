@@ -1,40 +1,40 @@
+# Configuración de quini6_lab (v1.5.0).
+# Las REGLAS del juego no se configuran acá: viven en src/rules (fuente única).
+# Acá solo van parámetros de análisis, todos con su significado documentado.
+
 system:
-  mode: "tradicional_aggressive"
+  mode: "tradicional_aggressive"   # heurística que genera la combinación candidata
   target_modalidad: "tradicional"
-  min_aciertos_objetivo: 5
 
 models:
-  enabled:
-    - frequency
-    - recency
-    - cooccurrence
+  enabled: [frequency, recency, cooccurrence]
+  # Peso de cada señal en el ensemble (ranking descriptivo, sin ventaja demostrada).
   weights:
-    # Mayor peso a recencia para capturar fríos emergentes
     frequency: 0.4
     recency: 0.4
     cooccurrence: 0.2
 
 decision:
-  policies:
-    high_confidence: "EXPLOIT_AGGRESSIVE"
-    medium_confidence: "EXPLORE_AGGRESSIVE"
-    low_confidence: "ABSTAIN"
-  thresholds:
-    # Umbrales mucho más flexibles
-    high: 0.5
-    medium: 0.3
-    low: 0.1
+  # Nivel de significación para considerar que la persistencia supera al azar.
+  alpha: 0.05
 
 analysis:
   stability_monitor:
-    # Tolerancia máxima a la inestabilidad
-    min_persistence: 0.5
-    min_robustness: 0.3
-    min_entropy: 1.5
+    window_sizes: [30, 50, 100]   # ventanas DISJUNTAS: se compara cada ventana con la anterior del mismo tamaño
+    top_k: 10                     # tamaño del ranking comparado
+    n_simulations: 100            # historiales simulados para el p-valor contra el azar
+    seed: 20261130                # reproducibilidad
+    alpha: 0.05
   drift_detector:
-    sensitivity: 0.1
+    alpha: 0.05                   # se reparte entre 2 pruebas (Bonferroni)
     recent_window: 30
     historical_window: 100
+    n_permutations: 999
+    seed: 20261130
+  evidence:
+    eval_draws: 150               # sorteos recientes evaluados walk-forward para la decisión
+    min_history: 30
+    alpha: 0.05
 
 reporting:
   audit:

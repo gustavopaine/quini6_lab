@@ -69,7 +69,7 @@ MODALITY_LABELS = {
     "SIEMPRE SALE": "siempre_sale",
 }
 
-CSV_COLUMNS = ["fecha", "tradicional", "la_segunda", "revancha", "siempre_sale"]
+CSV_COLUMNS = ["fecha", "tradicional", "la_segunda", "revancha", "siempre_sale", "concurso"]
 
 
 class DataUpdateError(Exception):
@@ -116,11 +116,10 @@ def _robots_allow(url: str) -> bool:
         resp.raise_for_status()
         rp.parse(resp.text.splitlines())
     except requests.RequestException as e:
-        # Si no se puede obtener robots.txt, se procede con cautela: se
-        # asume permitido (comportamiento estándar de la mayoría de los
-        # clientes HTTP), pero se deja registrado por transparencia.
-        logger.warning("No se pudo leer %s (%s). Se asume acceso permitido.", robots_url, e)
-        return True
+        # v1.5.0: si no se puede leer robots.txt (error de red o del
+        # servidor), NO se asume permiso: se informa y no se descarga.
+        logger.warning("No se pudo leer %s (%s). Por precaución no se accede.", robots_url, e)
+        return False
 
     return rp.can_fetch(USER_AGENT, url)
 
@@ -273,6 +272,7 @@ def _record_to_csv_row(record: DrawRecord) -> dict:
     row = {"fecha": record.fecha.strftime("%Y-%m-%d")}
     for col in ["tradicional", "la_segunda", "revancha", "siempre_sale"]:
         row[col] = "-".join(f"{n:02d}" for n in record.numeros[col])
+    row["concurso"] = record.sorteo_numero
     return row
 
 
@@ -398,6 +398,28 @@ def update_dataset(
     unique_dates_before = existing_df["fecha"].nunique() if "fecha" in existing_df.columns else 0
     duplicated_rows_in_existing = rows_before - unique_dates_before
 
+    # Conflictos: una fecha que ya existe con números DISTINTOS a los descargados.
+    # Nunca se pisa en silencio: se conserva el dato existente y se informa,
+    # para que la corrección (si corresponde) sea explícita y auditable.
+    conflicts = []
+    if "fecha" in existing_df.columns:
+        existing_by_date = existing_df.set_index("fecha")
+        for r in new_rows:
+            if r["fecha"] in existing_by_date.index:
+                old = existing_by_date.loc[[r["fecha"]]].iloc[0]
+                diffs = [
+                    c
+                    for c in ["tradicional", "la_segunda", "revancha", "siempre_sale"]
+                    if str(old.get(c)) != str(r[c])
+                ]
+                if diffs:
+                    conflicts.append({"fecha": r["fecha"], "modalidades": diffs})
+                    logger.warning(
+                        "Conflicto en %s (%s): se conserva el dato existente.", r["fecha"], diffs
+                    )
+    if "concurso" not in existing_df.columns:
+        existing_df = existing_df.assign(concurso=pd.NA)
+
     updated_df = pd.concat([existing_df, pd.DataFrame(new_rows)], ignore_index=True)
     updated_df = updated_df.drop_duplicates(subset=["fecha"], keep="first")
     updated_df["_fecha_dt"] = pd.to_datetime(
@@ -472,4 +494,5 @@ def update_dataset(
         "ultima_fecha_antes": last_date,
         "ultima_fecha_despues": new_last_date,
         "errores": errors,
+        "conflictos": conflicts,
     }

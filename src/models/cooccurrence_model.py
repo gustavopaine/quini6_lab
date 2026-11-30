@@ -15,6 +15,8 @@ import pandas as pd
 from itertools import combinations
 from collections import defaultdict
 
+from src.models._history import draws_array
+
 
 def calculate_cooccurrence_matrix(df: pd.DataFrame, min_support: float = 0.05) -> dict:
     """
@@ -33,9 +35,7 @@ def calculate_cooccurrence_matrix(df: pd.DataFrame, min_support: float = 0.05) -
     total_draws = len(df)
 
     # Procesar cada sorteo
-    for _, row in df.iterrows():
-        numbers = [row[f"n{i + 1}"] for i in range(6)]
-
+    for numbers in draws_array(df).tolist():
         # Contar apariciones individuales
         for num in numbers:
             number_counts[num] += 1
@@ -86,7 +86,7 @@ def _backfill_with_frequent_numbers(
     """Completa result_numbers (in-place) con los números más frecuentes hasta llegar a n."""
     if len(result_numbers) >= n:
         return result_numbers
-    frequent_numbers = sorted(number_counts.keys(), key=lambda x: number_counts[x], reverse=True)
+    frequent_numbers = sorted(number_counts.keys(), key=lambda x: (-number_counts[x], x))
     for num in frequent_numbers:
         if num not in result_numbers and num != exclude:
             result_numbers.append(num)
@@ -124,7 +124,7 @@ def get_top_cooccurring_numbers(
                 associated_numbers.append((rule["num1"], rule["support"]))
 
         # Ordenar por soporte descendente
-        associated_numbers.sort(key=lambda x: x[1], reverse=True)
+        associated_numbers.sort(key=lambda x: (-x[1], x[0]))
         result_numbers = [num for num, _ in associated_numbers[:n]]
 
         # Si no hay suficientes asociaciones, completar con números frecuentes
@@ -139,7 +139,7 @@ def get_top_cooccurring_numbers(
             number_scores[rule["num2"]] += rule["support"]
 
         # Ordenar por score descendente
-        sorted_numbers = sorted(number_scores.items(), key=lambda x: x[1], reverse=True)
+        sorted_numbers = sorted(number_scores.items(), key=lambda x: (-x[1], x[0]))
         result_numbers = [num for num, _ in sorted_numbers[:n]]
 
         # Si min_support filtró todas las reglas (o no hay suficientes), completar
@@ -173,7 +173,7 @@ def generate_cooccurrence_recommendation(
     cooccurrence_data = calculate_cooccurrence_matrix(df, min_support)
 
     # Encontrar número más frecuente
-    most_frequent = max(cooccurrence_data["number_counts"].items(), key=lambda x: x[1])[0]
+    most_frequent = min(cooccurrence_data["number_counts"].items(), key=lambda x: (-x[1], x[0]))[0]
 
     # Obtener sus asociaciones
     recommendations = get_top_cooccurring_numbers(

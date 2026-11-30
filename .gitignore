@@ -25,3 +25,10 @@ data/raw/*.bak-*
 # entorno acumula el suyo, no tiene sentido versionarlo ni resolver sus
 # conflictos de merge.
 data/memory/decision_memory.json
+
+# Salidas generadas por las corridas (v1.5.0): no se versionan
+output/dashboards/
+output/audit_*.txt
+data/processed/
+data/raw/quini6_crudo_*.jsonl
+data/raw/*_ANTERIOR_*.csv

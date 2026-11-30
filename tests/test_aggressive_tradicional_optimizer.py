@@ -54,5 +54,28 @@ def test_optimize_tradicional_aggressive_preserves_hot_cold_wildcard_priority_or
     df = _synthetic_df_with_known_composition()
     result = optimize_tradicional_aggressive(df, n=6)
 
-    # Orden esperado exacto: 2 calientes (40, 41), 3 fríos (0, 1, 2), wildcard (20).
-    assert result == [40, 41, 0, 1, 2, 20]
+    # v1.5.0: desempate explícito por número ascendente. 20, 40 y 41 empatan en
+    # frecuencia (8), así que los 2 "frecuentes" son 20 y 40; los 3 "atrasados"
+    # son 0, 1, 2 (nunca vistos); el comodín es 41 (mayor co-ocurrencia).
+    assert result == [20, 40, 0, 1, 2, 41]
+
+
+def test_fills_by_frequency_rank_not_with_low_numbers(sample_draws_df):
+    # Cuando se piden más números que los 6 de la heurística, el relleno sigue el
+    # ranking de frecuencia (v1.4.0 completaba con 0, 1, 2... sesgando a números bajos).
+    from src.models.frequency_model import get_top_frequency_numbers
+
+    base = optimize_tradicional_aggressive(sample_draws_df, n=6)
+    extended = optimize_tradicional_aggressive(sample_draws_df, n=10)
+    assert extended[:6] == base
+    expected_fill = [x for x in get_top_frequency_numbers(sample_draws_df, n=46) if x not in base][
+        :4
+    ]
+    assert extended[6:] == expected_fill
+
+
+def test_result_is_always_a_valid_ticket(sample_draws_df):
+    from src.rules import validate_ticket
+
+    for k in range(1, len(sample_draws_df) + 1):
+        validate_ticket(optimize_tradicional_aggressive(sample_draws_df.iloc[:k]))

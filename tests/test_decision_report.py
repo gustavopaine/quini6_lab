@@ -37,9 +37,30 @@ def test_report_includes_stability_metrics_values():
         },
         stability_metrics=_stability_metrics(persistence=0.91, robustness=0.83, entropy=3.6),
     )
-    assert "persistence_mean: 0.91" in report
-    assert "entropy: 3.6" in report
-    assert "robustness: 0.83" in report
+    assert "Persistencia del ranking (ventanas disjuntas): 0.910" in report
+    assert "Entropía normalizada de frecuencias (1 = uniforme): 3.600" in report
+    assert "Robustez (peor ventana): 0.830" in report
+    assert "p-valor contra el azar: n/d" in report
+
+
+def test_report_includes_backtest_evidence_when_given():
+    report = generate_decision_report(
+        ensemble_df=_ensemble_df([1, 2, 3, 4, 5, 6]),
+        decision_validity={"status": "INVALID", "reason": "..."},
+        exploration_result={"action": "ABSTAIN", "explanation": "...", "selection": None},
+        stability_metrics={"persistence_p_value": 0.4},
+        evidence={
+            "n_draws": 150,
+            "observed_mean_hits": 0.8,
+            "expected_mean_hits_random": 0.7826,
+            "p_value": 0.41,
+            "alpha": 0.05,
+            "significant": False,
+        },
+    )
+    assert "Sorteos evaluados: 150" in report
+    assert "sin ventaja demostrada" in report
+    assert "p-valor contra el azar: 0.400" in report
 
 
 def test_report_lists_only_the_first_six_ensemble_numbers():
