@@ -1,156 +1,73 @@
 """
 decision_validity.py
 
-Evalúa la validez del criterio construido por el sistema.
-NO evalúa el azar, evalúa la consistencia interna del proceso.
+Clasifica el estado del criterio (VALID / WEAK_VALID / INVALID) a partir de
+EVIDENCIA ESTADÍSTICA, no de umbrales fijos.
+
+v1.5.0 - La versión anterior comparaba métricas contra umbrales arbitrarios
+(MIN_ENTROPY = 3,40, etc.) y una "entropía" que valía siempre 2,303, de modo que
+el resultado era INVALID en el 100 % de las corridas, sin relación con los
+datos. Ahora:
+
+- INVALID: falta información, o la persistencia del ranking es compatible con
+  el azar (p >= alpha), o el backtest fuera de muestra no muestra ventaja.
+- WEAK_VALID: la persistencia supera al azar (p < alpha) pero no hay backtest
+  que lo respalde (evidencia incompleta: solo se permite explorar).
+- VALID: la persistencia supera al azar Y el backtest walk-forward de la
+  estrategia supera al azar con su corrección por comparaciones múltiples.
+
+Con un sorteo justo, lo esperable es INVALID casi siempre. Eso es un
+resultado correcto, no una falla.
 """
 
-# ============================
-# UMBRALES DOCTRINARIOS
-# ============================
+from __future__ import annotations
 
-MIN_PERSISTENCE = 0.80
-MIN_ROBUSTNESS = 0.80
-MIN_ENTROPY = 3.40
-MIN_WINDOW_OVERLAP = 0.70
+DEFAULT_ALPHA = 0.05
 
 
-# ============================
-# EXTRACCIÓN COMPARTIDA DE MÉTRICAS
-# ============================
+def _p(stability: dict):
+    return (stability or {}).get("persistence_p_value")
 
 
-def _extract_stability_values(stability):
+def evaluate_decision_validity(
+    stability: dict, evidence: dict | None = None, alpha: float = DEFAULT_ALPHA
+) -> dict:
     """
-    Extrae (persistence, robustness, entropy, min_window_overlap) de un
-    dict de métricas de estabilidad, o None si falta información
-    suficiente para evaluar.
-
-    Compartido entre evaluate_decision_validity() y
-    calculate_stability_confidence() para que ambas usen exactamente
-    los mismos datos y el mismo criterio de "información insuficiente"
-    -- no dos lecturas ligeramente distintas de las mismas métricas.
+    Args:
+        stability: métricas de stability_monitor.calculate_stability_metrics.
+        evidence: resultado de backtesting.evaluate_strategy_evidence (opcional):
+            {"significant": bool, "p_value": float, "alpha": float, ...}.
+        alpha: nivel de significación para la persistencia.
     """
-    persistence = stability.get("persistence_mean")
-    robustness = stability.get("robustness")
-    entropy = stability.get("entropy")
-    window_df = stability.get("window_sensitivity")
-
-    if persistence is None or robustness is None or entropy is None or window_df is None:
-        return None
-
-    # Manejo compatible con ambos formatos (list de dicts o DataFrame).
-    if isinstance(window_df, list):
-        if not window_df:
-            return None
-        min_window_overlap = min(item["overlap_with_base"] for item in window_df)
-    else:
-        if window_df.empty:
-            return None
-        min_window_overlap = window_df["overlap_with_base"].min()
-
-    return persistence, robustness, entropy, min_window_overlap
-
-
-# ============================
-# FUNCIÓN PRINCIPAL
-# ============================
-
-
-def evaluate_decision_validity(stability):
-    """
-    Determina el estado del criterio bajo incertidumbre a partir de las
-    métricas de estabilidad (persistence, robustness, entropy,
-    window_sensitivity).
-
-    Retorna uno de los estados:
-    - VALID
-    - WEAK_VALID (Opción B)
-    - INVALID
-
-    NOTA: esta función antes recibía también 'ensemble_df' y
-    'ml_prediction' como parámetros, pero nunca los usaba -- la
-    clasificación siempre dependió solo de 'stability'. Se quitaron
-    para que la firma no sugiera una influencia que no existía.
-    """
-    values = _extract_stability_values(stability)
-    if values is None:
+    p = _p(stability)
+    if p is None:
         return {
             "status": "INVALID",
-            "reason": "Información insuficiente para evaluar estabilidad",
+            "reason": "Información insuficiente para evaluar estabilidad contra el azar",
         }
-    persistence, robustness, entropy, min_window_overlap = values
-
-    # ----------------------------
-    # VALID
-    # ----------------------------
-    if (
-        persistence >= MIN_PERSISTENCE
-        and robustness >= MIN_ROBUSTNESS
-        and entropy >= MIN_ENTROPY
-        and min_window_overlap >= MIN_WINDOW_OVERLAP
-    ):
+    if evidence is not None and not evidence.get("significant", False):
+        pv = evidence.get("p_value")
+        pv_txt = f"p={pv:.3f}" if isinstance(pv, (int, float)) else "sin p-valor"
         return {
-            "status": "VALID",
-            "reason": "Criterio estable, robusto y consistente entre escalas",
+            "status": "INVALID",
+            "reason": f"El backtest fuera de muestra no muestra ventaja sobre el azar ({pv_txt})",
         }
-
-    # ----------------------------
-    # WEAK_VALID (OPCIÓN B)
-    # ----------------------------
-    if persistence >= MIN_PERSISTENCE and robustness >= MIN_ROBUSTNESS and entropy >= MIN_ENTROPY:
+    if p >= alpha:
+        return {
+            "status": "INVALID",
+            "reason": f"La persistencia del ranking es compatible con el azar (p={p:.3f} >= {alpha})",
+        }
+    if evidence is None:
         return {
             "status": "WEAK_VALID",
-            "reason": "Alta estabilidad interna sin convergencia completa entre ventanas",
+            "reason": f"Persistencia superior al azar (p={p:.3f}) sin backtest que la respalde",
         }
-
-    # ----------------------------
-    # INVALID
-    # ----------------------------
-    return {
-        "status": "INVALID",
-        "reason": "Criterio inestable o inconsistente bajo análisis",
-    }
+    return {"status": "VALID", "reason": "Persistencia y backtest fuera de muestra superan al azar"}
 
 
-def calculate_stability_confidence(stability):
-    """
-    Confianza derivada de las MISMAS métricas y umbrales que clasifican
-    el criterio en evaluate_decision_validity() -- no una fórmula nueva
-    ni una heurística ad-hoc de conteos.
-
-    (Reemplaza a calculate_aggressive_confidence() y
-    calculate_tradicional_confidence_quantum(), que tenían un piso
-    matemático de 0.5 -- por una constante fija sumada en la fórmula --
-    y que, verificado empíricamente contra el dataset real en varios
-    tamaños de historial, siempre devolvían exactamente 1.0. Nunca
-    variaban con los datos, así que el "gradiente de confianza" que
-    exploration_policy.py aparentaba usar era inalcanzable en la
-    práctica.)
-
-    Para cada una de las 4 métricas, calcula la razón valor/umbral y
-    devuelve el mínimo de esas 4 razones (el eslabón más débil),
-    recortado a [0, 1] -- el mismo principio "los 4 umbrales a la vez"
-    que usa evaluate_decision_validity() para clasificar VALID. Si el
-    criterio recién alcanza justo los 4 umbrales, la confianza es 1.0
-    (no una constante arbitraria: representa que el criterio cumple
-    exactamente su propia definición de validez). Si algún umbral no
-    se alcanza, la confianza cae proporcionalmente, y sí puede llegar
-    por debajo de cualquier umbral de agresividad en exploration_
-    policy.py -- a diferencia de las fórmulas que reemplaza.
-
-    Devuelve 0.0 si falta información suficiente (mismo criterio de
-    "insuficiente" que INVALID en evaluate_decision_validity()).
-    """
-    values = _extract_stability_values(stability)
-    if values is None:
+def calculate_stability_confidence(stability: dict, alpha: float = DEFAULT_ALPHA) -> float:
+    """Confianza en [0, 1]: 0 si p >= alpha; crece a medida que p se aleja por debajo de alpha."""
+    p = _p(stability)
+    if p is None:
         return 0.0
-    persistence, robustness, entropy, min_window_overlap = values
-
-    ratios = [
-        persistence / MIN_PERSISTENCE,
-        robustness / MIN_ROBUSTNESS,
-        entropy / MIN_ENTROPY,
-        min_window_overlap / MIN_WINDOW_OVERLAP,
-    ]
-    return max(0.0, min(min(ratios), 1.0))
+    return float(max(0.0, min(1.0, 1.0 - p / alpha)))

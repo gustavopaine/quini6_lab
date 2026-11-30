@@ -12,34 +12,25 @@ Función doctrinaria:
 """
 
 import pandas as pd
-from collections import Counter
+
+from src.models._history import draws_array, frequency_counts, rank_numbers
 
 
 def calculate_frequency_scores(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Calcula puntuaciones de frecuencia para cada número.
+    Frecuencia relativa de cada número que apareció en el historial.
 
-    Args:
-        df (pd.DataFrame): DataFrame con columnas ['n1', 'n2', ..., 'n6']
+    Orden: frecuencia descendente y, ante empate, número ascendente (criterio
+    explícito y reproducible). Los números que nunca salieron no se listan.
 
     Returns:
-        pd.DataFrame: DataFrame con columnas ['numero', 'frequency_score']
+        pd.DataFrame: columnas ['numero', 'frequency_score']
     """
-    # Aplanar todos los números
-    all_numbers = []
-    for _, row in df.iterrows():
-        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
-            all_numbers.append(row[col])
-
-    # Contar frecuencias
-    counter = Counter(all_numbers)
-
-    # Convertir a DataFrame
-    freq_df = pd.DataFrame(list(counter.items()), columns=["numero", "frequency"])
-    freq_df["frequency_score"] = freq_df["frequency"] / freq_df["frequency"].sum()
-    freq_df = freq_df.sort_values("frequency_score", ascending=False).reset_index(drop=True)
-
-    return freq_df[["numero", "frequency_score"]]
+    counts = frequency_counts(draws_array(df))
+    total = counts.sum()
+    order = rank_numbers(counts.astype(float))
+    rows = [(n, counts[n] / total) for n in order if counts[n] > 0] if total else []
+    return pd.DataFrame(rows, columns=["numero", "frequency_score"])
 
 
 def get_top_frequency_numbers(df: pd.DataFrame, n: int = 6) -> list:

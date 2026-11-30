@@ -1,63 +1,54 @@
 """
 final_runner.py
-Orquestador central del sistema de decisión bajo incertidumbre.
-NO decide números.
-COORDINA módulos para emitir una decisión racional, trazable y doctrinariamente sólida.
+
+Orquestador del sistema de decisión bajo incertidumbre.
+
+NO predice ni decide números por sí mismo: coordina módulos y emite una
+decisión trazable (ACT / EXPLORE / ABSTAIN) basada en evidencia estadística.
+
+Uso:
+    python final_runner.py                    # interactivo (pregunta antes de actualizar/auditar/graficar)
+    python final_runner.py --no-interactivo   # sin preguntas (CI, tareas programadas)
+    python final_runner.py --no-interactivo --dashboard
 """
 
+from __future__ import annotations
+
+import argparse
 import os
 import sys
-import pandas as pd
 from collections import Counter
+
+import pandas as pd
 import yaml
-from src.logging_config import setup_logging
-from src.data_loader import DataValidationError
-from src.reporting.dashboard import Quini6Dashboard
+
 from src.analysis.drift_detector import run_comprehensive_drift_analysis
-from src.data_loader import load_raw_data
 from src.analysis.stability_monitor import run_advanced_stability_analysis
-from src.decision_validity import evaluate_decision_validity, calculate_stability_confidence
-from src.exploration_policy import apply_exploration_policy
-from src.decision_report import generate_decision_report
+from src.backtesting import evaluate_strategy_evidence, strategy_aggressive_optimizer
+from src.data_loader import DataValidationError, load_raw_data, validate_dataset
 from src.decision_memory import DecisionMemory
+from src.decision_report import generate_decision_report
+from src.decision_validity import calculate_stability_confidence, evaluate_decision_validity
 from src.draw_checker import (
-    parse_combinacion,
     compare_sets_with_draw,
     generate_detailed_audit_report,
+    parse_combinacion,
     save_audit_to_file,
 )
+from src.exploration_policy import apply_exploration_policy
+from src.logging_config import setup_logging
+from src.rules import MODALITY_IDS
+from src.statistical_diagnostics import chi_square_uniformity_test
 
 logger = setup_logging()
 
-
-# ============================
-# FUNCIONES AUXILIARES
-# ============================
-
-
-# 'config/system_config.yaml' es la ÚNICA fuente de verdad para los
-# parámetros del sistema (pesos, umbrales, ventanas, etc.). Este dict NO
-# es una configuración paralela: es solo el mínimo indispensable para que
-# el sistema no crashee si ese archivo falta o está corrupto. Cada módulo
-# que lee 'config' ya hace config.get(clave, valor_por_defecto_propio),
-# así que ninguna clave de negocio necesita duplicarse acá -- si falta,
-# cada módulo cae en su propio default conservador definido en su código.
-DEFAULT_CONFIG = {
-    "system": {"mode": "EMERGENCIA_SIN_CONFIG"},
-}
+# Configuración mínima de emergencia: solo evita el crash si el YAML falta.
+DEFAULT_CONFIG = {"system": {"mode": "EMERGENCIA_SIN_CONFIG"}}
+DEFAULT_CSV = "data/raw/quini6_historico.csv"
 
 
 def load_system_config(config_path: str = "config/system_config.yaml") -> dict:
-    """
-    Carga la configuración del sistema desde archivo YAML.
-
-    Si el archivo no existe o está mal formado, el sistema NO se cae:
-    registra el problema y sigue con DEFAULT_CONFIG, un mínimo de
-    emergencia que evita el único crash directo posible (config['system']
-    ['mode']). El resto de los módulos ya son resilientes a claves
-    ausentes por su cuenta, así que este fallback no necesita repetir
-    todo el esquema de system_config.yaml.
-    """
+    """Carga el YAML; ante error informa y usa DEFAULT_CONFIG (no se cae)."""
     try:
         with open(config_path, "r", encoding="utf-8") as f:
             config = yaml.safe_load(f)
@@ -69,245 +60,195 @@ def load_system_config(config_path: str = "config/system_config.yaml") -> dict:
         return DEFAULT_CONFIG
     except (yaml.YAMLError, ValueError) as e:
         logger.warning(
-            "Error al parsear '%s' (%s). Usando configuración por defecto.",
-            config_path,
-            e,
+            "Error al parsear '%s' (%s). Usando configuración por defecto.", config_path, e
         )
         return DEFAULT_CONFIG
 
 
 def cargar_dataset_crudo(filepath: str) -> pd.DataFrame:
-    """
-    Carga el CSV tal como está, sin procesar modalidades.
-    Solo limpia mínimamente las fechas.
-    """
+    """CSV tal cual (sin validar), con columnas normalizadas. Se mantiene por compatibilidad."""
     if not os.path.exists(filepath):
         raise FileNotFoundError(f"Archivo no encontrado: {filepath}")
-
-    df = pd.read_csv(filepath)
-    # Normalizar nombres de columna (como hace data_loader.py)
+    df = pd.read_csv(filepath, dtype=str)
     df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
-
-    # Filtrar filas con fecha válida
     df = df[df["fecha"].notna()]
     df = df[df["fecha"].str.match(r"\d{4}-\d{2}-\d{2}", na=False)]
     return df.reset_index(drop=True)
 
 
-def diagnosticar_por_modalidad(df):
-    """Analiza frecuencias por cada modalidad del sorteo."""
-    COLUMNAS_MODALIDAD = ["tradicional", "la_segunda", "revancha", "siempre_sale"]
+def diagnosticar_por_modalidad(csv_path: str) -> dict:
+    """Top/bottom descriptivos y chi-cuadrado de uniformidad por modalidad, solo con datos validados.
+
+    Una modalidad con datos inválidos se omite (y se informa) en lugar de
+    calcular estadísticas sobre filas erróneas.
+    """
     resultado = {}
-
-    for col in COLUMNAS_MODALIDAD:
-        if col in df.columns:
-            nombre_legible = col.replace("_", " ").title()
-            numeros = []
-            for valor in df[col].dropna():
-                numeros.extend(parse_combinacion(valor))
-
-            if numeros:
-                counter = Counter(numeros)
-                freq_df = pd.DataFrame(counter.items(), columns=["numero", "frecuencia"])
-                freq_df = freq_df.sort_values("frecuencia", ascending=False).reset_index(drop=True)
-                # 👇 AHORA 6 NÚMEROS EN LUGAR DE 5
-                top = freq_df.head(6)["numero"].tolist()
-                bottom = freq_df.tail(6).sort_values("frecuencia")["numero"].tolist()
-                resultado[nombre_legible] = {"top": top, "bottom": bottom}
-            else:
-                resultado[nombre_legible] = {"top": [], "bottom": []}
-
+    for mod in MODALITY_IDS:
+        nombre = mod.replace("_", " ").title()
+        try:
+            df = load_raw_data(csv_path, modalidad=mod)
+        except DataValidationError as e:
+            logger.warning("Modalidad %s omitida del diagnóstico: %s", mod, e)
+            resultado[nombre] = {"top": [], "bottom": [], "p_value": None, "n": 0, "error": str(e)}
+            continue
+        counter = Counter({n: 0 for n in range(46)})
+        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
+            counter.update(df[col].tolist())
+        ordered = sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))
+        chi2 = chi_square_uniformity_test(df)
+        resultado[nombre] = {
+            "top": [n for n, _ in ordered[:6]],
+            "bottom": [n for n, _ in sorted(counter.items(), key=lambda kv: (kv[1], kv[0]))[:6]],
+            "p_value": chi2["p_value"],
+            "n": len(df),
+        }
     return resultado
 
 
-# ============================
-# FINAL RUNNER
-# ============================
+def _ask(question: str, interactive: bool) -> bool:
+    if not interactive:
+        return False
+    print(f"\n{question}\nIngresa 's' para sí, cualquier otra tecla para omitir:")
+    try:
+        return input().strip().lower() == "s"
+    except EOFError:
+        return False
 
 
-def main():
-    # --------------------------------------------------
-    # 0. CARGAR CONFIGURACIÓN DEL SISTEMA
-    # --------------------------------------------------
-    config = load_system_config()
-    print(f"\n⚙️  Sistema configurado en modo: {config['system']['mode']}")
+def _maybe_update(csv_path: str, do_update: bool) -> None:
+    if not do_update:
+        return
+    try:
+        from src.data_updater import DataUpdateError, update_dataset
+    except ImportError as e:
+        print(
+            f"⚠️  Faltan dependencias para actualizar datos ({e}). Se continúa con los datos existentes."
+        )
+        return
+    try:
+        result = update_dataset(csv_path=csv_path)
+        if result["actualizado"]:
+            print(
+                f"✅ Se agregaron {result['sorteos_agregados']} sorteo(s). Backup: {result['backup_path']}"
+            )
+        else:
+            print("ℹ️  El dataset ya estaba al día.")
+    except DataUpdateError as e:
+        logger.warning("No se pudo actualizar el dataset: %s", e)
+        print(f"⚠️  No se pudo actualizar ({e}). Se continúa con los datos existentes.")
+    except Exception as e:  # noqa: BLE001 - la actualización es opcional
+        logger.warning("Error inesperado actualizando el dataset: %s", e, exc_info=True)
+        print(f"⚠️  Error inesperado al actualizar ({e}). Se continúa con los datos existentes.")
 
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description="Sistema de decisión bajo incertidumbre - Quini 6")
+    p.add_argument("--csv", default=DEFAULT_CSV)
+    p.add_argument("--config", default="config/system_config.yaml")
+    p.add_argument(
+        "--no-interactivo", action="store_true", help="No hacer preguntas (todas se responden 'no')"
+    )
+    p.add_argument(
+        "--actualizar", action="store_true", help="Buscar sorteos nuevos antes de analizar"
+    )
+    p.add_argument("--dashboard", action="store_true", help="Generar los gráficos al final")
+    return p.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    interactive = not args.no_interactivo
+    config = load_system_config(args.config)
+    print(
+        f"\n⚙️  Sistema configurado en modo: {config.get('system', {}).get('mode', 'desconocido')}"
+    )
     print("\n🚀 INICIANDO SISTEMA DE DECISIÓN BAJO INCERTIDUMBRE\n")
 
-    csv_path = "data/raw/quini6_historico.csv"
+    _maybe_update(
+        args.csv,
+        args.actualizar
+        or _ask("🔄 ¿Buscar sorteos nuevos antes de analizar? (requiere internet)", interactive),
+    )
 
-    # --------------------------------------------------
-    # 0b. ACTUALIZACIÓN AUTOMÁTICA DE DATOS (OPCIONAL)
-    # --------------------------------------------------
-    print("🔄 ¿Buscar sorteos nuevos antes de analizar? (requiere internet)")
-    print("Ingresa 's' para sí, cualquier otra tecla para omitir:")
-    update_choice = input().strip().lower()
-    if update_choice == "s":
-        # El import va en su PROPIO try/except: si falla (ej. falta
-        # 'requests'/'beautifulsoup4'), DataUpdateError nunca llega a
-        # existir en este scope, así que no se puede usar como except
-        # más abajo. Separarlo evita un UnboundLocalError y permite un
-        # mensaje claro y accionable en vez de un traceback crudo.
-        try:
-            from src.data_updater import update_dataset, DataUpdateError
-        except ImportError as e:
-            logger.warning("No se pudo importar src.data_updater: %s", e)
-            print(f"⚠️  Faltan dependencias para actualizar datos ({e}).")
-            print("    Instalá con: pip install -r requirements.txt")
-            print("    Se continúa con los datos existentes.")
-            update_dataset = None
-
-        if update_dataset is not None:
-            try:
-                result = update_dataset(csv_path=csv_path)
-                if result["actualizado"]:
-                    print(f"✅ Se agregaron {result['sorteos_agregados']} sorteo(s) nuevo(s).")
-                    if result.get("duplicados_eliminados", 0) > 0:
-                        print(
-                            f"⚠️  Se eliminaron {result['duplicados_eliminados']} fila(s) "
-                            f"con fecha duplicada que ya tenía el CSV."
-                        )
-                    print(f"   Backup del CSV anterior: {result['backup_path']}")
-                else:
-                    print("ℹ️  El dataset ya estaba al día.")
-            except DataUpdateError as e:
-                logger.warning("No se pudo actualizar el dataset: %s", e)
-                print(
-                    f"⚠️  No se pudo actualizar el dataset ({e}). Se continúa con los datos existentes."
-                )
-            except Exception as e:
-                logger.warning("Error inesperado actualizando el dataset: %s", e, exc_info=True)
-                print(
-                    f"⚠️  Error inesperado al actualizar ({e}). Se continúa con los datos existentes."
-                )
-
-    # --------------------------------------------------
-    # 1. DIAGNÓSTICO HISTÓRICO POR MODALIDAD
-    # --------------------------------------------------
+    # 1. Calidad de datos (todas las modalidades)
     try:
-        df_crudo = cargar_dataset_crudo(csv_path)
+        quality = validate_dataset(args.csv)
     except FileNotFoundError:
-        logger.error("No se encontró el archivo de datos: %s", csv_path)
-        print(f"❌ No se encontró el archivo de datos: {csv_path}")
-        print("   Verificá que exista data/raw/quini6_historico.csv antes de ejecutar.")
+        print(f"❌ No se encontró el archivo de datos: {args.csv}")
         sys.exit(1)
-    except (pd.errors.EmptyDataError, pd.errors.ParserError, KeyError) as e:
-        logger.error("El CSV '%s' no tiene el formato esperado: %s", csv_path, e)
-        print(f"❌ El archivo {csv_path} no tiene el formato esperado ({e}).")
-        print("   Se esperan columnas: fecha, tradicional, la_segunda, revancha, siempre_sale")
-        sys.exit(1)
-
-    if df_crudo.empty:
-        logger.error("El dataset '%s' no tiene filas válidas tras la limpieza.", csv_path)
-        print(f"❌ {csv_path} no tiene filas con fecha válida (formato YYYY-MM-DD).")
-        sys.exit(1)
-
-    print(f"✅ Datos crudos cargados ({len(df_crudo)} sorteos)")
-
-    print("\n📊 DIAGNÓSTICO HISTÓRICO POR MODALIDAD")
-    diag_modalidad = diagnosticar_por_modalidad(df_crudo)
-
-    for mod, stats in diag_modalidad.items():
-        print(f"🔹 {mod}: Top={stats['top']}, Bottom={stats['bottom']}")
-
-    # --------------------------------------------------
-    # 2. CARGA PARA DECISIÓN (solo 'tradicional')
-    # --------------------------------------------------
-    try:
-        df_tradicional = load_raw_data(csv_path, modalidad="tradicional")
     except DataValidationError as e:
-        logger.error("Datos inválidos en '%s': %s", csv_path, e)
-        print(f"❌ Los datos de '{csv_path}' no pasaron la validación: {e}")
+        print(f"❌ El archivo {args.csv} no tiene el formato esperado ({e}).")
         sys.exit(1)
+    print("🧾 CALIDAD DE DATOS")
+    print(quality.resumen())
 
-    # --------------------------------------------------
-    # PIPELINE CENTRAL (protegido por FAILSAFE_POLICY = ABSTAIN)
-    # --------------------------------------------------
     try:
-        # --------------------------------------------------
-        # 3. OPTIMIZADOR AGRESIVO PARA TRADICIONAL (5-6 ACIERTOS)
-        # --------------------------------------------------
+        df_tradicional = load_raw_data(args.csv, modalidad="tradicional")
+    except DataValidationError as e:
+        print(f"❌ Los datos de Tradicional no pasaron la validación: {e}")
+        sys.exit(1)
+    print(f"\n✅ Tradicional: {len(df_tradicional)} sorteos validados")
+
+    print("\n📊 DIAGNÓSTICO HISTÓRICO POR MODALIDAD (descriptivo, no predictivo)")
+    diag_modalidad = diagnosticar_por_modalidad(args.csv)
+    for mod, st in diag_modalidad.items():
+        p = f"{st['p_value']:.3f}" if st.get("p_value") is not None else "n/d"
+        print(f"🔹 {mod}: más={st['top']} menos={st['bottom']} | uniformidad p={p}")
+
+    try:
+        from src.models.aggressive_tradicional_optimizer import optimize_tradicional_aggressive
+
         print(
-            "🔥 Generando combinación AGRESIVA para TRADICIONAL (objetivo heredado: "
-            "5-6 aciertos -- el backtest walk-forward mide que este optimizador NO "
-            "supera al azar; ver aclaración doctrinaria en el módulo y la tabla de "
-            "resultados en README.md)..."
+            "\n🔥 Generando combinación con la heurística 'agresiva' (sin ventaja demostrada; ver backtest)..."
         )
+        ensemble_numbers = optimize_tradicional_aggressive(df_tradicional, n=6)
+        strategy_used = "aggressive_tradicional_optimizer"
+        ensemble_df = pd.DataFrame(
+            {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
+        )
+        print(f"🎯 Combinación candidata: {ensemble_numbers}")
 
-        try:
-            from src.models.aggressive_tradicional_optimizer import (
-                optimize_tradicional_aggressive,
-            )
-
-            ensemble_numbers = optimize_tradicional_aggressive(df_tradicional, n=6)
-            strategy_used = "aggressive_tradicional_optimizer"
-            ensemble_df = pd.DataFrame(
-                {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
-            )
-            print(f"🎯 Combinación AGRESIVA TRADICIONAL: {ensemble_numbers}")
-
-        except ImportError:
-            # Fallback al optimizador cuántico
-            print("⚠️  Optimizador agresivo no disponible. Usando optimizador cuántico...")
-            from src.models.tradicional_optimizer import optimize_tradicional_hybrid
-
-            ensemble_numbers = optimize_tradicional_hybrid(df_tradicional, n=6)
-            strategy_used = "tradicional_optimizer (cuántico-híbrido, fallback)"
-            ensemble_df = pd.DataFrame(
-                {"numero": ensemble_numbers, "rank": range(1, len(ensemble_numbers) + 1)}
-            )
-            print(f"✅ Combinación TRADICIONAL: {ensemble_numbers}")
-
-        # --------------------------------------------------
-        # 4. ANÁLISIS DE ESTABILIDAD AVANZADO (NUEVO)
-        # --------------------------------------------------
         stability_results = run_advanced_stability_analysis(df_tradicional, config)
         stability_metrics = stability_results["stability_metrics"]
-        print("📐 Estabilidad avanzada evaluada")
-
-        # --------------------------------------------------
-        # 4b. DETECCIÓN DE DERIVA CONCEPTUAL
-        # --------------------------------------------------
-        drift_results = run_comprehensive_drift_analysis(df_tradicional, config)
-        print(f"🌊 Deriva conceptual detectada: {drift_results['overall_drift_detected']}")
-
-        # --------------------------------------------------
-        # 4c. CONFIANZA (derivada de las métricas de estabilidad, NO de
-        # una fórmula ad-hoc por optimizador -- ver decision_validity.py)
-        # --------------------------------------------------
-        confidence = calculate_stability_confidence(stability_metrics)
-        print(f"📊 Confianza (basada en estabilidad): {confidence:.3f}")
-
-        # --------------------------------------------------
-        # 5. EVALUACIÓN DE VALIDEZ DEL CRITERIO
-        # --------------------------------------------------
-        decision_validity = evaluate_decision_validity(stability=stability_metrics)
-        print(f"🧠 Validez del criterio: {decision_validity['status']}")
-
-        # --------------------------------------------------
-        # 6. POLÍTICA DE EXPLORACIÓN / ACCIÓN
-        # --------------------------------------------------
-        exploration_result = apply_exploration_policy(
-            ensemble_df=ensemble_df,
-            decision_validity=decision_validity,
-            confidence=confidence,
+        print(
+            f"📐 Estabilidad: {stability_results['stability_status']} (p={stability_metrics.get('persistence_p_value')})"
         )
 
-        # --------------------------------------------------
-        # 7. REGISTRO EN MEMORIA DOCTRINARIA
-        # --------------------------------------------------
-        decision_memory = DecisionMemory()
-        decision_memory.record_decision(
+        drift_results = run_comprehensive_drift_analysis(df_tradicional, config)
+        print(f"🌊 Cambio de distribución detectado: {drift_results['overall_drift_detected']}")
+
+        ev_cfg = config.get("analysis", {}).get("evidence", {})
+        evidence = evaluate_strategy_evidence(
+            df_tradicional,
+            strategy_aggressive_optimizer,
+            strategy_used,
+            eval_draws=ev_cfg.get("eval_draws", 150),
+            min_history=ev_cfg.get("min_history", 30),
+            alpha=ev_cfg.get("alpha", 0.05),
+        )
+        print(
+            f"🧪 Backtest de la estrategia emitida: p={evidence.get('p_value')} ({evidence.get('n_draws')} sorteos)"
+        )
+
+        alpha = config.get("decision", {}).get("alpha", 0.05)
+        decision_validity = evaluate_decision_validity(
+            stability_metrics, evidence=evidence, alpha=alpha
+        )
+        confidence = calculate_stability_confidence(stability_metrics, alpha=alpha)
+        print(
+            f"🧠 Validez del criterio: {decision_validity['status']} — {decision_validity['reason']}"
+        )
+
+        exploration_result = apply_exploration_policy(
+            ensemble_df=ensemble_df, decision_validity=decision_validity, confidence=confidence
+        )
+        DecisionMemory().record_decision(
             criterion_state=decision_validity["status"],
             policy=exploration_result["action"],
             exploration_numbers=exploration_result.get("selection"),
             stability_metrics=stability_metrics,
             ensemble_numbers=ensemble_numbers,
         )
-
-        # --------------------------------------------------
-        # 8. REPORTE FINAL
-        # --------------------------------------------------
         report = generate_decision_report(
             ensemble_df=ensemble_df,
             decision_validity=decision_validity,
@@ -315,89 +256,58 @@ def main():
             stability_metrics=stability_metrics,
             dataset_diagnostics_by_modalidad=diag_modalidad,
             strategy_used=strategy_used,
+            evidence=evidence,
         )
-
-        print("\n" + "=" * 60)
-        print(report)
-        print("=" * 60)
+        print("\n" + "=" * 60 + "\n" + report + "\n" + "=" * 60)
         print("\n✅ EJECUCIÓN COMPLETA\n")
-
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - política FAILSAFE
         logger.error("Fallo inesperado en el pipeline de decisión: %s", e, exc_info=True)
-        print(f"\n\u274c Ocurri\u00f3 un error inesperado durante el an\u00e1lisis: {e}")
+        print(f"\n❌ Ocurrió un error inesperado durante el análisis: {e}")
         print(
-            "\ud83d\udee1\ufe0f  Pol\u00edtica FAILSAFE aplicada: ABSTENCI\u00d3N. No se emite ninguna selecci\u00f3n de n\u00fameros."
+            "🛡️  Política FAILSAFE aplicada: ABSTENCIÓN. No se emite ninguna selección de números."
         )
-        print("    Revis\u00e1 output/quini6_lab.log para el detalle t\u00e9cnico del error.")
+        print("    Revisá output/quini6_lab.log para el detalle técnico del error.")
         sys.exit(1)
 
-    # --------------------------------------------------
-    # 9. CONTROL DE JUGADA CONTRA SORTEO REAL
-    # --------------------------------------------------
-    audit_config = config.get("reporting", {}).get("audit", {})
-    save_audit = audit_config.get("save_to_file", True)
+    if _ask("🔎 ¿Quieres auditar los conjuntos generados contra un sorteo real?", interactive):
+        _audit(ensemble_numbers, exploration_result, diag_modalidad, config)
 
-    print("\n🔎 ¿Quieres auditar todos los conjuntos generados contra un sorteo real?")
-    print("Ingresa 's' para sí, cualquier otra tecla para omitir:")
-    user_input = input().strip().lower()
-
-    if user_input == "s":
-        print("\n📅 Ingresa la fecha del sorteo (formato YYYY-MM-DD):")
-        draw_date = input().strip()
-
-        print("\n🔢 Ingresa los resultados reales del sorteo:")
-        draw_results = {}
-        modalidades = ["tradicional", "la segunda", "revancha", "siempre sale"]
-
-        for mod in modalidades:
-            print(f"{mod} (ej. 08-09-14-33-41-45):", end=" ")
-            combinacion = input().strip()
-            draw_results[mod] = parse_combinacion(combinacion)
-
-        # Definir todos los conjuntos a comparar
-        sets_to_check = {
-            "resultado_ensamble": ensemble_numbers,
-            "seleccion_final": exploration_result.get("selection", []),
-            "top_tradicional": diag_modalidad.get("Tradicional", {}).get("top", []),
-            "top_la_segunda": diag_modalidad.get("La Segunda", {}).get("top", []),
-            "top_revancha": diag_modalidad.get("Revancha", {}).get("top", []),
-            "top_siempre_sale": diag_modalidad.get("Siempre Sale", {}).get("top", []),
-        }
-
-        # Realizar comparación
-        comparison = compare_sets_with_draw(sets_to_check, draw_results)
-        report_audit = generate_detailed_audit_report(comparison, draw_date, draw_results)
-
-        print("\n" + report_audit)
-
-        # Guardar en archivo según configuración
-        if save_audit:
-            save_audit_to_file(report_audit, f"output/audit_quini6_{draw_date}.txt")
-
-    # --------------------------------------------------
-    # 10. GENERACIÓN DE DASHBOARD INTERACTIVO
-    # --------------------------------------------------
-    print("\n📊 ¿Quieres generar un dashboard interactivo?")
-    print("Ingresa 's' para sí, cualquier otra tecla para omitir:")
-    dashboard_input = input().strip().lower()
-
-    if dashboard_input == "s":
+    if args.dashboard or _ask("📊 ¿Quieres generar los gráficos (dashboard)?", interactive):
         try:
-            dashboard = Quini6Dashboard()
-            dashboard.generate_complete_dashboard(
+            from src.reporting.dashboard import Quini6Dashboard
+
+            Quini6Dashboard().generate_complete_dashboard(
                 df_tradicional=df_tradicional,
                 ensemble_numbers=ensemble_numbers,
                 diag_modalidad=diag_modalidad,
                 stability_results=stability_results,
             )
-            print("✅ Dashboard generado exitosamente!")
-        except Exception as e:
+            print("✅ Dashboard generado en output/dashboards/")
+        except Exception as e:  # noqa: BLE001 - los gráficos son opcionales
+            logger.warning("Error generando dashboard: %s", e, exc_info=True)
             print(f"⚠️  Error generando dashboard: {e}")
 
 
-# ============================
-# ENTRY POINT
-# ============================
+def _audit(ensemble_numbers, exploration_result, diag_modalidad, config):
+    save_audit = config.get("reporting", {}).get("audit", {}).get("save_to_file", True)
+    draw_date = input("\n📅 Fecha del sorteo (AAAA-MM-DD): ").strip()
+    draw_results = {}
+    for mod in ["tradicional", "la segunda", "revancha", "siempre sale"]:
+        draw_results[mod] = parse_combinacion(input(f"{mod} (ej. 08-09-14-33-41-45): ").strip())
+    sets_to_check = {
+        "resultado_ensamble": ensemble_numbers,
+        "seleccion_final": exploration_result.get("selection") or [],
+        **{
+            f"top_{k.lower().replace(' ', '_')}": v.get("top", [])
+            for k, v in diag_modalidad.items()
+        },
+    }
+    comparison = compare_sets_with_draw(sets_to_check, draw_results)
+    report = generate_detailed_audit_report(comparison, draw_date, draw_results)
+    print("\n" + report)
+    if save_audit:
+        save_audit_to_file(report, f"output/audit_quini6_{draw_date}.txt")
+
 
 if __name__ == "__main__":
     main()

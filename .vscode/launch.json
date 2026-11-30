@@ -1,0 +1,58 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Quini6: app principal (final_runner)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/final_runner.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "args": []
+    },
+    {
+      "name": "Quini6: app principal sin preguntas + graficos",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/final_runner.py",
+      "args": [
+        "--no-interactivo",
+        "--dashboard"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Quini6: backtest (ultimos 300 sorteos, ~25 s)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run_backtest.py",
+      "args": [
+        "--ultimos",
+        "300"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Quini6: backtest completo, 4 modalidades (~10 min)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run_backtest.py",
+      "args": [
+        "--modalidad",
+        "todas"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Quini6: verificacion rapida (run_check)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run_check.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ]
+}

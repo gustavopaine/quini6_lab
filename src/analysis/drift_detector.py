@@ -1,157 +1,115 @@
 """
 drift_detector.py
 
-Detector de deriva conceptual en patrones del QUINI 6.
-Identifica cambios estructurales en la distribución de números.
+¿La distribución de números cambió entre dos períodos?
 
-Función doctrinaria:
-- Detectar puntos de inflexión en el comportamiento del sorteo
-- Alertar sobre cambios en la estabilidad de patrones
-- Proporcionar métricas para ajuste adaptativo
+v1.5.0 - rediseño estadístico. La versión anterior declaraba "deriva" cuando
+una distancia superaba un umbral fijo (0,10); con muestras de este tamaño esa
+distancia supera 0,10 por puro azar en prácticamente el 100 % de los casos, así
+que el detector siempre informaba deriva. Ahora se usa una **prueba de
+permutación** del estadístico chi-cuadrado de homogeneidad:
+
+- H0: los dos períodos provienen del mismo sorteo (mismas probabilidades).
+- Se permutan los sorteos completos entre períodos (respeta que los 6 números
+  de un sorteo salen sin reposición) y se cuenta cuántas veces el estadístico
+  permutado es >= al observado.
+- ``drift_detected`` = p < alpha. Con un sorteo justo, eso ocurre ~alpha de
+  las veces (falsos positivos controlados).
+
+Resultado esperado con datos reales de un sorteo auditado: sin deriva.
 """
 
-import pandas as pd
+from __future__ import annotations
+
 import numpy as np
-from collections import Counter
+import pandas as pd
 from scipy import stats
+
+from src.models._history import draws_array, frequency_counts
+from src.rules import UNIVERSE_SIZE
+
+DEFAULT_ALPHA = 0.05
+DEFAULT_PERMUTATIONS = 999
+DEFAULT_SEED = 20261130
 
 
 def calculate_distribution_stats(df: pd.DataFrame) -> dict:
-    """
-    Calcula estadísticas de distribución para un conjunto de datos.
-
-    Args:
-        df (pd.DataFrame): DataFrame con datos históricos
-
-    Returns:
-        dict: Estadísticas de distribución
-    """
-    all_numbers = []
-    for _, row in df.iterrows():
-        for col in ["n1", "n2", "n3", "n4", "n5", "n6"]:
-            all_numbers.append(row[col])
-
-    counter = Counter(all_numbers)
-    total_draws = len(df)
-
-    # Distribución de frecuencias
-    freq_dist = [counter.get(i, 0) for i in range(46)]  # 0-45
-
-    # Estadísticas
-    mean_freq = np.mean(freq_dist)
-    std_freq = np.std(freq_dist)
-    skewness = stats.skew(freq_dist)
-    kurtosis = stats.kurtosis(freq_dist)
-
+    """Estadísticas descriptivas de la distribución de frecuencias (00-45)."""
+    freq_dist = frequency_counts(draws_array(df)).tolist()
     return {
         "frequency_distribution": freq_dist,
-        "mean_frequency": mean_freq,
-        "std_frequency": std_freq,
-        "skewness": skewness,
-        "kurtosis": kurtosis,
-        "total_draws": total_draws,
-        "unique_numbers": len([f for f in freq_dist if f > 0]),
+        "mean_frequency": float(np.mean(freq_dist)),
+        "std_frequency": float(np.std(freq_dist)),
+        "skewness": float(stats.skew(freq_dist)) if np.std(freq_dist) > 0 else 0.0,
+        "kurtosis": float(stats.kurtosis(freq_dist)) if np.std(freq_dist) > 0 else 0.0,
+        "total_draws": len(df),
+        "unique_numbers": int(sum(1 for f in freq_dist if f > 0)),
     }
 
 
-def _total_variation_distance(freq_dist_a: list, freq_dist_b: list) -> float:
-    """
-    Distancia de variación total entre dos distribuciones de frecuencia por
-    número (listas de 46 conteos). 0.0 = distribuciones idénticas, 1.0 =
-    soportes completamente disjuntos (ningún número en común entre periodos).
-    """
-    total_a = sum(freq_dist_a)
-    total_b = sum(freq_dist_b)
-    if total_a == 0 or total_b == 0:
+def _chi2_homogeneity(counts_a: np.ndarray, counts_b: np.ndarray) -> float:
+    table = np.vstack([counts_a, counts_b]).astype(float)
+    table = table[:, table.sum(axis=0) > 0]
+    if table.shape[1] < 2:
         return 0.0
-    probs_a = [c / total_a for c in freq_dist_a]
-    probs_b = [c / total_b for c in freq_dist_b]
-    return 0.5 * sum(abs(a - b) for a, b in zip(probs_a, probs_b, strict=True))
+    expected = table.sum(axis=1, keepdims=True) * table.sum(axis=0, keepdims=True) / table.sum()
+    return float(((table - expected) ** 2 / expected).sum())
+
+
+def _onehot(arr: np.ndarray) -> np.ndarray:
+    m = np.zeros((len(arr), UNIVERSE_SIZE), dtype=np.int64)
+    if len(arr):
+        m[np.arange(len(arr))[:, None], arr] = 1
+    return m
+
+
+def permutation_test(
+    arr_a: np.ndarray,
+    arr_b: np.ndarray,
+    n_permutations: int = DEFAULT_PERMUTATIONS,
+    seed: int = DEFAULT_SEED,
+) -> dict:
+    """Prueba de permutación del chi-cuadrado de homogeneidad entre dos conjuntos de sorteos."""
+    oh = np.vstack([_onehot(arr_a), _onehot(arr_b)])
+    n_a = len(arr_a)
+    observed = _chi2_homogeneity(oh[:n_a].sum(0), oh[n_a:].sum(0))
+    rng = np.random.default_rng(seed)
+    total = oh.sum(0)
+    exceed = 0
+    for _ in range(n_permutations):
+        idx = rng.permutation(len(oh))[:n_a]
+        ca = oh[idx].sum(0)
+        if _chi2_homogeneity(ca, total - ca) >= observed - 1e-12:
+            exceed += 1
+    p_value = (exceed + 1) / (n_permutations + 1)
+    tvd = 0.0
+    sa, sb = oh[:n_a].sum(), oh[n_a:].sum()
+    if sa and sb:
+        tvd = 0.5 * float(np.abs(oh[:n_a].sum(0) / sa - oh[n_a:].sum(0) / sb).sum())
+    return {"chi2": observed, "p_value": p_value, "n_permutations": n_permutations, "tvd": tvd}
 
 
 def detect_drift_between_periods(
-    df: pd.DataFrame, split_ratio: float = 0.5, sensitivity: float = 0.1
+    df: pd.DataFrame,
+    split_ratio: float = 0.5,
+    alpha: float = DEFAULT_ALPHA,
+    n_permutations: int = DEFAULT_PERMUTATIONS,
+    seed: int = DEFAULT_SEED,
+    min_draws: int = 20,
 ) -> dict:
-    """
-    Detecta deriva entre dos periodos temporales.
-
-    Combina dos señales complementarias: la forma agregada del histograma de
-    frecuencias (media/std/skew/kurtosis) y el desplazamiento a nivel de
-    número individual (number_level_shift, distancia de variación total). La
-    primera sola no detecta un desplazamiento completo de qué números están
-    calientes cuando el histograma conserva la misma forma (ver CHANGELOG
-    v1.3.0); la segunda sí, porque compara directamente qué números
-    concentran la frecuencia en cada periodo.
-
-    Args:
-        df (pd.DataFrame): DataFrame ordenado por fecha
-        split_ratio (float): Proporción para dividir el dataset (0.0-1.0)
-        sensitivity (float): Sensibilidad a cambios (0.0-1.0)
-
-    Returns:
-        dict: Resultados de detección de deriva
-    """
+    """Compara la primera parte del historial con la segunda."""
     df_sorted = df.sort_values("fecha").reset_index(drop=True)
-    total_draws = len(df_sorted)
-
-    if total_draws < 20:
-        return {"drift_detected": False, "confidence": 0.0, "metrics": {}}
-
-    # Dividir en dos periodos
-    split_point = int(total_draws * split_ratio)
-    first_period = df_sorted.head(split_point).copy()
-    second_period = df_sorted.tail(total_draws - split_point).copy()
-
-    # Calcular estadísticas para cada periodo
-    stats_first = calculate_distribution_stats(first_period)
-    stats_second = calculate_distribution_stats(second_period)
-
-    # Calcular diferencias normalizadas
-    diff_mean = abs(stats_first["mean_frequency"] - stats_second["mean_frequency"])
-    diff_std = abs(stats_first["std_frequency"] - stats_second["std_frequency"])
-    diff_skew = abs(stats_first["skewness"] - stats_second["skewness"])
-    diff_kurt = abs(stats_first["kurtosis"] - stats_second["kurtosis"])
-
-    # Normalizar diferencias
-    max_possible_diff = (
-        max(stats_first["mean_frequency"], stats_second["mean_frequency"])
-        if max(stats_first["mean_frequency"], stats_second["mean_frequency"]) > 0
-        else 1
-    )
-
-    normalized_diff = (diff_mean + diff_std + diff_skew + diff_kurt) / (4 * max_possible_diff)
-
-    # Desplazamiento a nivel de número individual, independiente de la forma agregada
-    number_level_shift = _total_variation_distance(
-        stats_first["frequency_distribution"], stats_second["frequency_distribution"]
-    )
-
-    # Determinar si hay deriva: cualquiera de las dos señales alcanza la sensibilidad.
-    # confidence toma la señal más fuerte de las dos, recortada a 1.0.
-    drift_detected = normalized_diff > sensitivity or number_level_shift > sensitivity
-    confidence = min(max(normalized_diff, number_level_shift) / sensitivity, 1.0)
-
+    if len(df_sorted) < min_draws:
+        return {"drift_detected": False, "confidence": 0.0, "p_value": None, "metrics": {}}
+    arr = draws_array(df_sorted)
+    cut = int(len(arr) * split_ratio)
+    t = permutation_test(arr[:cut], arr[cut:], n_permutations, seed)
     return {
-        "drift_detected": drift_detected,
-        "confidence": confidence,
-        "normalized_difference": normalized_diff,
-        "number_level_shift": number_level_shift,
-        "metrics": {
-            "first_period": {
-                "draws": len(first_period),
-                "mean_freq": stats_first["mean_frequency"],
-                "std_freq": stats_first["std_frequency"],
-                "skewness": stats_first["skewness"],
-                "kurtosis": stats_first["kurtosis"],
-            },
-            "second_period": {
-                "draws": len(second_period),
-                "mean_freq": stats_second["mean_frequency"],
-                "std_freq": stats_second["std_frequency"],
-                "skewness": stats_second["skewness"],
-                "kurtosis": stats_second["kurtosis"],
-            },
-        },
+        "drift_detected": t["p_value"] < alpha,
+        "confidence": 1.0 - t["p_value"],
+        "p_value": t["p_value"],
+        "alpha": alpha,
+        "metrics": {**t, "draws_first": cut, "draws_second": len(arr) - cut},
     }
 
 
@@ -159,150 +117,60 @@ def detect_recent_drift(
     df: pd.DataFrame,
     recent_window: int = 30,
     historical_window: int = 100,
-    sensitivity: float = 0.1,
+    alpha: float = DEFAULT_ALPHA,
+    n_permutations: int = DEFAULT_PERMUTATIONS,
+    seed: int = DEFAULT_SEED,
 ) -> dict:
-    """
-    Detecta deriva entre periodo reciente y periodo histórico.
-
-    Args:
-        df (pd.DataFrame): DataFrame ordenado por fecha
-        recent_window (int): Tamaño de la ventana reciente
-        historical_window (int): Tamaño de la ventana histórica
-        sensitivity (float): Sensibilidad a cambios
-
-    Returns:
-        dict: Resultados de detección de deriva reciente
-    """
+    """Compara los últimos `recent_window` sorteos con los `historical_window` anteriores (sin superposición)."""
     df_sorted = df.sort_values("fecha").reset_index(drop=True)
-    total_draws = len(df_sorted)
-
-    if total_draws < max(recent_window, historical_window):
-        # Usar todo el dataset disponible
-        recent_data = df_sorted.copy()
-        historical_data = df_sorted.copy()
-    else:
-        recent_data = df_sorted.tail(recent_window).copy()
-        historical_data = df_sorted.tail(historical_window).copy()
-
-    # Calcular estadísticas
-    stats_recent = calculate_distribution_stats(recent_data)
-    stats_historical = calculate_distribution_stats(historical_data)
-
-    # Calcular diferencias
-    diff_mean = abs(stats_recent["mean_frequency"] - stats_historical["mean_frequency"])
-    diff_std = abs(stats_recent["std_frequency"] - stats_historical["std_frequency"])
-
-    # Normalizar
-    base_std = max(stats_historical["std_frequency"], 0.1)  # Evitar división por cero
-    normalized_diff = (diff_mean + diff_std) / (2 * base_std)
-
-    drift_detected = normalized_diff > sensitivity
-    confidence = min(normalized_diff / sensitivity, 1.0)
-
+    arr = draws_array(df_sorted)
+    base = {"recent_window": recent_window, "historical_window": historical_window, "alpha": alpha}
+    if len(arr) < recent_window + min(historical_window, 20) or recent_window < 1:
+        return {
+            **base,
+            "recent_drift_detected": False,
+            "confidence": 0.0,
+            "p_value": None,
+            "metrics": {"recent": {"draws": 0}, "historical": {"draws": 0}},
+            "nota": "historial insuficiente para una comparación sin superposición",
+        }
+    recent = arr[-recent_window:]
+    hist = arr[:-recent_window][-historical_window:]
+    t = permutation_test(recent, hist, n_permutations, seed)
     return {
-        "recent_drift_detected": drift_detected,
-        "confidence": confidence,
-        "normalized_difference": normalized_diff,
-        "recent_window": recent_window,
-        "historical_window": historical_window,
-        "metrics": {
-            "recent": {
-                "draws": len(recent_data),
-                "mean_freq": stats_recent["mean_frequency"],
-                "std_freq": stats_recent["std_frequency"],
-            },
-            "historical": {
-                "draws": len(historical_data),
-                "mean_freq": stats_historical["mean_frequency"],
-                "std_freq": stats_historical["std_frequency"],
-            },
-        },
+        **base,
+        "recent_drift_detected": t["p_value"] < alpha,
+        "confidence": 1.0 - t["p_value"],
+        "p_value": t["p_value"],
+        "metrics": {**t, "recent": {"draws": len(recent)}, "historical": {"draws": len(hist)}},
     }
 
 
 def run_comprehensive_drift_analysis(df: pd.DataFrame, config: dict = None) -> dict:
-    """
-    Ejecuta análisis completo de detección de deriva.
+    """Ejecuta ambas pruebas con corrección de Bonferroni (alpha / 2 cada una)."""
+    cfg = (config or {}).get("analysis", {}).get("drift_detector", {})
+    alpha = cfg.get("alpha", DEFAULT_ALPHA)
+    recent_window = cfg.get("recent_window", 30)
+    historical_window = cfg.get("historical_window", 100)
+    n_perm = cfg.get("n_permutations", DEFAULT_PERMUTATIONS)
+    seed = cfg.get("seed", DEFAULT_SEED)
+    per_test_alpha = alpha / 2
 
-    Args:
-        df (pd.DataFrame): DataFrame con datos históricos
-        config (dict): Configuración del sistema
-
-    Returns:
-        dict: Resultados completos del análisis de deriva
-    """
-    if config is None:
-        sensitivity = 0.1
-        recent_window = 30
-        historical_window = 100
-    else:
-        analysis_config = config.get("analysis", {})
-        drift_config = analysis_config.get("drift_detector", {})
-        sensitivity = drift_config.get("sensitivity", 0.1)
-        recent_window = drift_config.get("recent_window", 30)
-        historical_window = drift_config.get("historical_window", 100)
-
-    # Detección de deriva entre periodos
-    period_drift = detect_drift_between_periods(df, sensitivity=sensitivity)
-
-    # Detección de deriva reciente
-    recent_drift = detect_recent_drift(
-        df,
-        recent_window=recent_window,
-        historical_window=historical_window,
-        sensitivity=sensitivity,
+    period = detect_drift_between_periods(
+        df, alpha=per_test_alpha, n_permutations=n_perm, seed=seed
     )
-
-    # Evaluación general
-    any_drift_detected = period_drift["drift_detected"] or recent_drift["recent_drift_detected"]
-    max_confidence = max(period_drift["confidence"], recent_drift["confidence"])
-
+    recent = detect_recent_drift(df, recent_window, historical_window, per_test_alpha, n_perm, seed)
     return {
-        "period_drift": period_drift,
-        "recent_drift": recent_drift,
-        "overall_drift_detected": any_drift_detected,
-        "max_confidence": max_confidence,
+        "period_drift": period,
+        "recent_drift": recent,
+        "overall_drift_detected": bool(period["drift_detected"] or recent["recent_drift_detected"]),
+        "max_confidence": max(period["confidence"], recent["confidence"]),
         "config_used": {
-            "sensitivity": sensitivity,
+            "alpha": alpha,
+            "alpha_por_prueba_bonferroni": per_test_alpha,
             "recent_window": recent_window,
             "historical_window": historical_window,
+            "n_permutations": n_perm,
+            "seed": seed,
         },
     }
-
-
-# --------------------------------------------------
-# EJECUCIÓN DE PRUEBA (opcional)
-# --------------------------------------------------
-
-if __name__ == "__main__":
-    from src.data_loader import load_raw_data
-    import yaml
-
-    # Cargar datos
-    df = load_raw_data("data/raw/quini6_historico.csv", modalidad="tradicional")
-
-    # Cargar configuración
-    try:
-        with open("config/system_config.yaml", "r", encoding="utf-8") as f:
-            config = yaml.safe_load(f)
-    except FileNotFoundError:
-        config = None
-        print("⚠️  Archivo de configuración no encontrado. Usando valores por defecto.")
-
-    # Ejecutar análisis de deriva
-    drift_results = run_comprehensive_drift_analysis(df, config)
-
-    print("\n📊 ANÁLISIS DE DERIVA CONCEPTUAL")
-    print("=" * 50)
-
-    print(f"Deriva general detectada: {drift_results['overall_drift_detected']}")
-    print(f"Confianza máxima: {drift_results['max_confidence']:.4f}")
-
-    print("\n🔍 Deriva entre periodos:")
-    print(f"  Detectada: {drift_results['period_drift']['drift_detected']}")
-    print(f"  Confianza: {drift_results['period_drift']['confidence']:.4f}")
-
-    print("\n📈 Deriva reciente:")
-    print(f"  Detectada: {drift_results['recent_drift']['recent_drift_detected']}")
-    print(f"  Confianza: {drift_results['recent_drift']['confidence']:.4f}")
-    print(f"  Ventana reciente: {drift_results['recent_drift']['recent_window']} sorteos")

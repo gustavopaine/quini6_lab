@@ -4,6 +4,39 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 versionado según [SemVer](https://semver.org/lang/es/).
 
+## [1.5.0] - 2026-11-30
+
+Transformación basada en la auditoría del 30/11/2026. Cambia resultados: el
+sistema ahora decide con evidencia estadística y la mayoría de las métricas
+anteriores estaban mal definidas.
+
+### Datos
+- **Dataset sintético retirado.** El CSV de la v1.4 tenía 36 sorteos de 2024 que no eran reales (comprobado contra el sorteo oficial 3174) y una fila con un número repetido. Archivado en `data/archive/`.
+- El repositorio trae los concursos 3405–3430 verificados contra el extracto oficial; `herramientas/construir_dataset.py` y `actualizar_datos.ps1` construyen el histórico 2012–2026 con validación, comparación oficial, procedencia por fila y hashes.
+- `validate_dataset()` revisa todas las modalidades y filas y devuelve un reporte (antes se validaba solo Tradicional y se abortaba al primer error).
+- `data_updater`: agrega la columna `concurso`, informa conflictos en vez de pisarlos y no accede si no puede leer robots.txt.
+
+### Reglas
+- Nuevo motor reglamentario `src/rules` (universo, modalidades, premios, Siempre Sale, Premio Extra, probabilidades exactas, reglas pendientes marcadas). Las constantes del juego ya no se repiten en 11 módulos.
+
+### Estadística y decisión
+- **Entropía constante corregida:** valía ln(10) = 2,303 siempre y forzaba INVALID en el 100 % de las corridas. Ahora es la entropía de Shannon normalizada.
+- **Estabilidad:** ventanas disjuntas (antes anidadas y con autocomparación) y p-valor contra historiales simulados al azar.
+- **Deriva:** prueba de permutación; el umbral fijo anterior daba "deriva" ~100 % de las veces con datos aleatorios.
+- **Decisión:** VALID exige persistencia significativa y backtest fuera de muestra significativo.
+- **Backtest:** prueba exacta de la media de aciertos (antes binomial ≥3 aciertos, sin potencia), Holm, IC 95 %, errores de estrategia registrados, CLI por modalidad y últimos N sorteos, ~5x más rápido.
+
+### Modelos
+- Recencia medida en sorteos (no días) e incluye números nunca vistos; desempates explícitos en todos los rankings.
+- Optimizador agresivo sin relleno 0, 1, 2; optimizador cuántico con semilla y vectorizado.
+- Corrige la colisión 00/45 en `predictive_analysis` y la exclusión del 00 en `statistical_entanglement` (el universo es 00–45, art. 20).
+
+### Ingeniería
+- `final_runner.py` con `--no-interactivo`, `--dashboard`, `--actualizar`, `--csv`, `--config`.
+- Tests: 4 rojos heredados reemplazados por tests con implementación de referencia; nuevos tests de reglas, calibración estadística, no-fuga y pipeline completo.
+- CI en Ubuntu y Windows con Python 3.11–3.13. Salidas generadas fuera del control de versiones.
+- README reescrito; se retiran afirmaciones de cumplimiento normativo sin respaldo en el código.
+
 ## [1.4.0] - 2026-09-04
 
 Plan de robustez de ingeniería en 4 fases (estabilizar lo existente, CI

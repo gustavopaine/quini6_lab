@@ -33,11 +33,12 @@ from typing import Callable, Optional
 
 import numpy as np
 import pandas as pd
-from scipy.stats import hypergeom, binomtest
+from scipy.stats import binomtest, hypergeom
 
-TOTAL_NUMBERS = 46  # números posibles: 00-45
-NUMBERS_PER_DRAW = 6
-NUMBER_COLUMNS = ["n1", "n2", "n3", "n4", "n5", "n6"]
+from src.rules import NUMBERS_PER_DRAW, UNIVERSE_SIZE, hit_probability
+
+TOTAL_NUMBERS = UNIVERSE_SIZE  # números posibles: 00-45 (fuente: src.rules)
+NUMBER_COLUMNS = [f"n{i}" for i in range(1, NUMBERS_PER_DRAW + 1)]
 
 Strategy = Callable[[pd.DataFrame], list]
 
@@ -68,6 +69,34 @@ def theoretical_mean_hits() -> float:
     """Valor esperado de aciertos para una selección puramente aleatoria."""
     dist = theoretical_hit_distribution()
     return float((dist["aciertos"] * dist["probabilidad"]).sum())
+
+
+def exact_total_hits_pvalue(total_hits: int, n_draws: int) -> float:
+    """P(suma de aciertos >= total_hits) en n sorteos si la estrategia elige al azar.
+
+    Distribución exacta: convolución n-ésima de la hipergeométrica de un sorteo
+    (los sorteos son independientes). Reemplaza al test binomial sobre ">= 3
+    aciertos", que con pocos cientos de sorteos casi nunca podía detectar nada.
+    """
+    pmf_one = np.array([hit_probability(k) for k in range(NUMBERS_PER_DRAW + 1)])
+    dist = np.array([1.0])
+    for _ in range(n_draws):
+        dist = np.convolve(dist, pmf_one)
+    if total_hits <= 0:
+        return 1.0
+    return float(min(1.0, max(0.0, dist[total_hits:].sum())))
+
+
+def holm_adjust(p_values: list) -> list:
+    """Corrección de Holm-Bonferroni (controla el error de familia, menos conservadora que Bonferroni)."""
+    m = len(p_values)
+    order = sorted(range(m), key=lambda i: p_values[i])
+    adjusted = [0.0] * m
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p_values[i]))
+        adjusted[i] = running
+    return adjusted
 
 
 # ============================================================
@@ -157,6 +186,9 @@ class BacktestResult:
     strategy_name: str
     n_draws_evaluated: int
     hits_per_draw: list = field(default_factory=list)
+    errors: list = field(
+        default_factory=list
+    )  # (índice del sorteo, mensaje) de fallos de la estrategia
 
     @property
     def mean_hits(self) -> float:
@@ -190,16 +222,25 @@ class BacktestResult:
         n = len(self.hits_per_draw)
 
         test = binomtest(successes, n, p_at_least_3, alternative="greater")
+        total_hits = int(sum(self.hits_per_draw))
+        p_mean = exact_total_hits_pvalue(total_hits, n)
+        sd_mean = float(
+            np.sqrt(((dist["aciertos"] - expected_mean) ** 2 * dist["probabilidad"]).sum() / n)
+        )
 
         return {
+            # Prueba principal: media de aciertos contra su distribución exacta bajo azar.
+            "p_value_mean_hits": p_mean,
+            "mean_hits_ci95": (observed_mean - 1.96 * sd_mean, observed_mean + 1.96 * sd_mean),
+            "p_value_rate_3plus": test.pvalue,
             "n_draws": n,
             "observed_mean_hits": observed_mean,
             "expected_mean_hits_random": expected_mean,
             "delta_vs_random": observed_mean - expected_mean,
             "observed_rate_3plus": successes / n,
             "expected_rate_3plus_random": p_at_least_3,
-            "p_value_beats_random": test.pvalue,
-            "statistically_significant_edge_at_0.05": test.pvalue < 0.05,
+            "p_value_beats_random": p_mean,
+            "statistically_significant_edge_at_0.05": p_mean < 0.05,
         }
 
 
@@ -240,51 +281,50 @@ def run_backtest(
 
     rng = np.random.default_rng(seed)
     hits_per_draw = []
+    errors = []
+    accepts_rng = strategy is strategy_random or getattr(strategy, "accepts_rng", False)
 
     for i in range(min_history, len(df)):
         history = df.iloc[:i]  # SOLO pasado, nunca el sorteo i ni futuros
         actual_draw = _extract_draw_numbers(df.iloc[i])
-
         try:
-            if strategy is strategy_random:
-                prediction = strategy(history, rng=rng)
-            else:
-                prediction = strategy(history)
-        except Exception:
-            # Si una estrategia falla con poco historial, se registra como
-            # 0 aciertos en vez de romper todo el backtest.
+            prediction = strategy(history, rng=rng) if accepts_rng else strategy(history)
+            if len(set(prediction)) != NUMBERS_PER_DRAW:
+                raise ValueError(
+                    f"la estrategia devolvió {prediction} (se esperan 6 números distintos)"
+                )
+        except Exception as e:  # noqa: BLE001 - se registra y se informa, no se oculta
+            # Se cuenta como 0 aciertos para no abortar, pero queda registrado y
+            # el reporte lo muestra: un backtest con errores no es concluyente.
+            errors.append((i, str(e)))
             prediction = []
-
-        hits = len(set(prediction) & actual_draw)
-        hits_per_draw.append(hits)
+        hits_per_draw.append(len(set(prediction) & actual_draw))
 
     return BacktestResult(
         strategy_name=strategy_name,
         n_draws_evaluated=len(hits_per_draw),
         hits_per_draw=hits_per_draw,
+        errors=errors,
     )
 
 
-def run_full_comparison(df: pd.DataFrame, strategies: dict, min_history: int = 30) -> pd.DataFrame:
+def run_full_comparison(
+    df: pd.DataFrame, strategies: dict, min_history: int = 30, seed: int = 42, alpha: float = 0.05
+) -> pd.DataFrame:
     """
-    Corre el backtest para varias estrategias y arma una tabla comparativa.
+    Corre el backtest walk-forward para varias estrategias y arma una tabla comparativa.
 
-    Aplica corrección de Bonferroni sobre el umbral de significancia
-    (0.05 / cantidad de estrategias testeadas) porque evaluar varias
-    estrategias a la vez sobre el mismo dataset aumenta la probabilidad
-    de encontrar un "ganador" por puro azar (problema de comparaciones
-    múltiples). Sin esta corrección, el reporte podría sugerir una
-    ventaja real donde solo hay ruido estadístico.
-
-    Args:
-        strategies: dict {nombre: función_estrategia}
+    Prueba principal: media de aciertos contra su distribución exacta bajo azar
+    (unilateral, "¿supera al azar?"). Corrección por comparaciones múltiples:
+    Bonferroni (umbral alpha / k) y Holm (p-valores ajustados). Sin corrección,
+    evaluar varias estrategias sobre el mismo historial produce "ganadores" por azar.
     """
     rows = []
     n_strategies = max(len(strategies), 1)
-    bonferroni_alpha = 0.05 / n_strategies
+    bonferroni_alpha = alpha / n_strategies
 
     for name, fn in strategies.items():
-        result = run_backtest(df, fn, name, min_history=min_history)
+        result = run_backtest(df, fn, name, min_history=min_history, seed=seed)
         stats = result.compare_to_chance()
         p_value = stats.get("p_value_beats_random")
         rows.append(
@@ -294,10 +334,13 @@ def run_full_comparison(df: pd.DataFrame, strategies: dict, min_history: int = 3
                 "aciertos_promedio": stats.get("observed_mean_hits"),
                 "aciertos_promedio_esperado_azar": stats.get("expected_mean_hits_random"),
                 "diferencia_vs_azar": stats.get("delta_vs_random"),
+                "ic95_inferior": stats.get("mean_hits_ci95", (None, None))[0],
+                "ic95_superior": stats.get("mean_hits_ci95", (None, None))[1],
                 "tasa_3+_aciertos_observada": stats.get("observed_rate_3plus"),
                 "tasa_3+_aciertos_esperada_azar": stats.get("expected_rate_3plus_random"),
                 "p_valor": p_value,
                 "alpha_bonferroni": bonferroni_alpha,
+                "errores_estrategia": len(result.errors),
                 "ventaja_estadisticamente_significativa": stats.get(
                     "statistically_significant_edge_at_0.05"
                 ),
@@ -306,7 +349,52 @@ def run_full_comparison(df: pd.DataFrame, strategies: dict, min_history: int = 3
                 ),
             }
         )
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    if len(out):
+        out["p_valor_holm"] = holm_adjust(out["p_valor"].tolist())
+        out["ventaja_significativa_holm"] = out["p_valor_holm"] < alpha
+    return out
+
+
+def evaluate_strategy_evidence(
+    df: pd.DataFrame,
+    strategy: Strategy,
+    strategy_name: str,
+    eval_draws: int = 150,
+    min_history: int = 30,
+    alpha: float = 0.05,
+    n_comparisons: int = 1,
+    seed: int = 42,
+) -> dict:
+    """
+    Evidencia fuera de muestra para la decisión (usada por final_runner).
+
+    Evalúa la estrategia walk-forward sobre los últimos `eval_draws` sorteos
+    (con al menos `min_history` de historial previo) y devuelve si supera al
+    azar con alpha corregido por `n_comparisons`.
+    """
+    if len(df) <= min_history:
+        return {
+            "significant": False,
+            "p_value": None,
+            "n_draws": 0,
+            "reason": "historial insuficiente",
+        }
+    start = max(min_history, len(df) - eval_draws)
+    result = run_backtest(df, strategy, strategy_name, min_history=start, seed=seed)
+    stats = result.compare_to_chance()
+    adj_alpha = alpha / max(n_comparisons, 1)
+    p = stats["p_value_beats_random"]
+    return {
+        "strategy": strategy_name,
+        "significant": bool(p < adj_alpha),
+        "p_value": p,
+        "alpha": adj_alpha,
+        "n_draws": stats["n_draws"],
+        "observed_mean_hits": stats["observed_mean_hits"],
+        "expected_mean_hits_random": stats["expected_mean_hits_random"],
+        "mean_hits_ci95": stats["mean_hits_ci95"],
+    }
 
 
 def format_comparison_report(comparison_df: pd.DataFrame) -> str:
@@ -333,7 +421,15 @@ def format_comparison_report(comparison_df: pd.DataFrame) -> str:
             f"   Aciertos promedio esperado:   {row['aciertos_promedio_esperado_azar']:.3f}"
         )
         lines.append(f"   Diferencia vs azar:           {row['diferencia_vs_azar']:+.3f}")
-        lines.append(f"   p-valor (¿supera al azar?):   {row['p_valor']:.4f}")
+        if row.get("ic95_inferior") is not None:
+            lines.append(
+                f"   IC 95 % de la media:          [{row['ic95_inferior']:.3f}, {row['ic95_superior']:.3f}]"
+            )
+        lines.append(
+            f"   p-valor (¿supera al azar?):   {row['p_valor']:.4f}  (prueba exacta de la media)"
+        )
+        if "p_valor_holm" in row:
+            lines.append(f"   p-valor ajustado (Holm):      {row['p_valor_holm']:.4f}")
         lines.append(f"   Umbral Bonferroni (α ajustado): {row['alpha_bonferroni']:.4f}")
         if row["ventaja_significativa_tras_correccion_bonferroni"]:
             veredicto = "⚠️  Ventaja significativa incluso tras corregir por comparaciones múltiples"
@@ -344,6 +440,10 @@ def format_comparison_report(comparison_df: pd.DataFrame) -> str:
             )
         else:
             veredicto = "✅ Sin evidencia de ventaja sobre el azar (resultado esperado)"
+        if row.get("errores_estrategia"):
+            veredicto = (
+                f"❌ NO CONCLUYENTE: la estrategia falló en {row['errores_estrategia']} sorteos"
+            )
         lines.append(f"   Veredicto:                    {veredicto}")
         lines.append("")
 

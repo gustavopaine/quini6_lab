@@ -18,18 +18,20 @@ warnings.filterwarnings("ignore", category=DataConversionWarning)
 # ============================
 def prepare_features(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Convierte sorteos históricos en vectores binarios (1–45)
-    Representación de presencia/ausencia por sorteo
+    Convierte sorteos históricos en vectores binarios de 46 posiciones (00-45).
+
+    Corrección v1.5.0: antes el vector tenía 45 posiciones y el 00 se escribía
+    en vector[-1], la misma posición que el 45.
     """
     features = []
 
     for _, row in df.iterrows():
-        vector = [0] * 45
+        vector = [0] * 46
         for n in row[["n1", "n2", "n3", "n4", "n5", "n6"]]:
-            vector[n - 1] = 1
+            vector[int(n)] = 1
         features.append(vector)
 
-    return pd.DataFrame(features, columns=[f"num_{i}" for i in range(1, 46)])
+    return pd.DataFrame(features, columns=[f"num_{i:02d}" for i in range(46)])
 
 
 # ============================
@@ -62,13 +64,15 @@ def train_models(df: pd.DataFrame) -> dict:
 # PREDICCIÓN
 # ============================
 def predict_next_draw(models: dict, last_draw: pd.Series) -> dict:
-    vector = [0] * 45
+    vector = [0] * 46
     for n in last_draw[["n1", "n2", "n3", "n4", "n5", "n6"]]:
-        vector[n - 1] = 1
+        vector[int(n)] = 1
 
     prediction = {}
     for col, model in models.items():
-        prediction[col] = int(model.predict([vector])[0])
+        prediction[col] = int(
+            model.predict(pd.DataFrame([vector], columns=[f"num_{i:02d}" for i in range(46)]))[0]
+        )
 
     return prediction
 

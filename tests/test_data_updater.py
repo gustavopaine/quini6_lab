@@ -367,3 +367,39 @@ def test_fetch_html_raises_data_update_error_when_robots_txt_disallows(monkeypat
         du._fetch_html("https://ejemplo.test/quini6.asp")
 
     assert calls == ["https://ejemplo.test/robots.txt"]
+
+
+def test_robots_unreachable_means_no_access(monkeypatch):
+    """v1.5.0: si robots.txt no se puede leer, no se asume permiso."""
+    import requests
+
+    import src.data_updater as du
+
+    def boom(*a, **k):
+        raise requests.ConnectionError("sin red")
+
+    monkeypatch.setattr(du.requests, "get", boom)
+    assert du._robots_allow("https://ejemplo.test/quini6.asp") is False
+
+
+def test_update_dataset_writes_concurso_column(tmp_path, monkeypatch):
+    import src.data_updater as du
+
+    csv_path = tmp_path / "historico.csv"
+    csv_path.write_text(
+        "fecha,tradicional,la_segunda,revancha,siempre_sale\n"
+        "2026-07-16,19-22-25-30-37-42,01-05-16-21-33-34,04-18-22-31-34-39,03-21-31-34-37-42\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        du,
+        "_fetch_html",
+        lambda url: COMBINED_HOMEPAGE_HTML if url == du.SOURCE_BASE_URL else SAMPLE_DRAW_HTML,
+    )
+    monkeypatch.setattr(du.time, "sleep", lambda *_: None)
+    result = du.update_dataset(csv_path=str(csv_path))
+    updated = du._read_existing_csv(str(csv_path))
+    assert "concurso" in updated.columns
+    new_row = updated[updated["fecha"] == "2026-07-19"].iloc[0]
+    assert str(new_row["concurso"]).strip() not in ("", "nan", "<NA>")
+    assert result["conflictos"] == []
