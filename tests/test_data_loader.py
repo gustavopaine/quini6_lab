@@ -20,8 +20,7 @@ def test_load_raw_data_parses_numbers_as_int(raw_csv_path):
     # esperado, no un error: se acepta cualquier tipo entero (Python o
     # numpy), lo importante es que el valor sea numéricamente correcto.
     assert all(
-        isinstance(first_row[c], (int, np.integer))
-        for c in ["n1", "n2", "n3", "n4", "n5", "n6"]
+        isinstance(first_row[c], (int, np.integer)) for c in ["n1", "n2", "n3", "n4", "n5", "n6"]
     )
 
 
@@ -100,10 +99,7 @@ def test_validate_dataset_reports_every_problem_without_stopping(tmp_path):
     assert "fecha duplicada" in problemas
     assert "concurso 3 duplicado" in problemas
     assert "concursos faltantes: 2" in problemas
-    assert any(
-        i.severidad == "advertencia" and "miércoles/domingo" in i.problema
-        for i in r.issues
-    )
+    assert any(i.severidad == "advertencia" and "miércoles/domingo" in i.problema for i in r.issues)
     assert r.filas_validas_por_modalidad["la_segunda"] == 2
 
 
@@ -113,9 +109,7 @@ def test_repository_dataset_is_valid_and_verified():
     # Solo se aceptan advertencias conocidas del histórico real: sorteos de fiestas
     # o feriados fuera de miércoles/domingo, huecos de calendario y concursos no publicados.
     permitidas = ("miércoles/domingo", "hueco de", "concursos faltantes")
-    assert all(
-        any(p in i.problema for p in permitidas) for i in r.advertencias
-    ), r.resumen()
+    assert all(any(p in i.problema for p in permitidas) for i in r.advertencias), r.resumen()
 
 
 def test_load_raw_data_sorts_numbers_and_dates(tmp_path):
